@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `include_protondb` integer DEFAULT true NOT NULL;

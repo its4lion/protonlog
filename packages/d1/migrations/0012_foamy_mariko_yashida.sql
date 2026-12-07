@@ -1,0 +1,1 @@
+ALTER TABLE `user` ADD `reports_muted` integer DEFAULT false;

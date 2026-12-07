@@ -1,0 +1,8 @@
+# Use one canonical public origin for the Worker, SPA, and Steam callbacks.
+APP_ORIGIN=http://localhost:8787
+BETTER_AUTH_SECRET=
+STEAM_WEB_API_KEY=
+
+# Optional zone-level invalidation. Create a token scoped to Cache Purge on this zone.
+CACHE_ZONE_ID=
+CACHE_PURGE_TOKEN=

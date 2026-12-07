@@ -1,0 +1,33 @@
+{
+  "name": "protonlog",
+  "private": true,
+  "packageManager": "bun@1.4.2",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "ws": "^8.23.1"
+  },
+  "scripts": {
+    "dev": "turbo run dev --env-mode=loose",
+    "dev:api": "bun run --cwd apps/worker dev",
+    "build": "turbo run build --filter=@protonlog/worker",
+    "start": "bun run --cwd apps/worker preview",
+    "lint": "biome lint apps/web/src apps/worker/src packages/auth/src packages/catalog/src packages/contracts/src packages/d1/src scripts",
+    "typecheck": "turbo run typecheck --filter=@protonlog/web --filter=@protonlog/worker",
+    "db:generate": "bun run --cwd packages/d1 db:generate",
+    "db:studio": "bun run --cwd packages/d1 db:studio",
+    "db:migrate": "bun run --cwd apps/worker db:migrate",
+    "dev:web": "bun run --cwd apps/web dev",
+    "format": "biome format --write apps/web/src apps/worker/src packages/auth/src packages/catalog/src packages/contracts/src packages/d1/src scripts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "stream-chain": "^4.4.2",
+    "stream-json": "^3.9.0",
+    "turbo": "^2.11.13",
+    "zod": "^4.6.7"
+  }
+}

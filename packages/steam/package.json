@@ -1,0 +1,9 @@
+{
+  "name": "@protonlog/steam",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@protonlog/catalog": "workspace:*"
+  }
+}

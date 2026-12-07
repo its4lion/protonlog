@@ -1,0 +1,13 @@
+/.local/
+node_modules/
+out/
+*.tsbuildinfo
+.env*
+!.env.example
+.wrangler/
+.turbo/
+dist/
+.dev.vars
+!apps/worker/.dev.vars.example
+.agents/**
+skills-lock.json

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" class="dark scheme-dark scroll-pt-[5.75rem]">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <link rel="icon" type="image/svg+xml" href="/protonlog-white.svg" />
+    <script>
+      try {
+        if (localStorage.getItem("protonlog:theme") === "light") {
+          document.documentElement.classList.remove("dark", "scheme-dark");
+          document.documentElement.classList.add("scheme-light");
+          document.querySelector('meta[name="theme-color"]').content = "#ffffff";
+          document.querySelector('link[rel="icon"]').href = "/protonlog-black.svg";
+        }
+      } catch {}
+    </script>
+    <meta name="description" content="Find real Steam game compatibility reports for Linux and Steam Deck." />
+    <title>ProtonLog</title>
+  </head>
+  <body class="min-w-[320px] font-sans">
+    <div id="root" class="flex min-h-screen flex-col"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

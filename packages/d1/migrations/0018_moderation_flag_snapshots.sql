@@ -1,0 +1,1 @@
+ALTER TABLE `moderation_history` ADD `flags_snapshot` text;

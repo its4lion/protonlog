@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "dev": { "cache": false, "persistent": true },
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
+    "@protonlog/web#build": {
+      "dependsOn": ["^build"],
+      "env": ["VITE_SUPPORT_URL"],
+      "inputs": ["$TURBO_DEFAULT$", "public/catalog.json.gz"],
+      "outputs": ["dist/**"]
+    },
+    "@protonlog/worker#build": { "dependsOn": ["@protonlog/web#build"], "outputs": ["dist/**"] },
+    "typecheck": { "dependsOn": ["^typecheck"] }
+  }
+}

@@ -1,0 +1,195 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1795306515512,
+      "tag": "0000_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795307125377,
+      "tag": "0001_fts",
+      "breakpoints": false
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795307125378,
+      "tag": "0002_compact_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795757111949,
+      "tag": "0003_catalog_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795758155455,
+      "tag": "0004_catalog_sort_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795773445561,
+      "tag": "0005_steam_platform_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796117226758,
+      "tag": "0006_dapper_champions",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796202256062,
+      "tag": "0007_stiff_captain_universe",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796202685669,
+      "tag": "0008_rainy_plazm",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796203726429,
+      "tag": "0009_nebulous_tyger_tiger",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796228186638,
+      "tag": "0010_good_maestro",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796228698199,
+      "tag": "0011_nappy_colonel_america",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796234048561,
+      "tag": "0012_foamy_mariko_yashida",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796280083239,
+      "tag": "0013_cuddly_virginia_dare",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796288315921,
+      "tag": "0014_fuzzy_captain_america",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796288636268,
+      "tag": "0015_chemical_starbolt",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796290730582,
+      "tag": "0016_loose_micromax",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796291454743,
+      "tag": "0017_remarkable_human_torch",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796373543194,
+      "tag": "0018_moderation_flag_snapshots",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796470966000,
+      "tag": "0019_normalize_problem_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796471348000,
+      "tag": "0020_problem_codes_to_raw",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796471582000,
+      "tag": "0021_normalize_method_layout_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796471755000,
+      "tag": "0022_battery_changed_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796554733943,
+      "tag": "0023_optimal_the_fallen",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796555515961,
+      "tag": "0024_cultured_paladin",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796573176945,
+      "tag": "0025_funny_lila_cheney",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1796587223888,
+      "tag": "0026_steady_solo",
+      "breakpoints": true
+    }
+  ]
+}

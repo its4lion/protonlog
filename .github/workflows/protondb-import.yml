@@ -1,0 +1,116 @@
+name: Preview and import ProtonDB reports
+
+on:
+  workflow_dispatch:
+    inputs:
+      archive:
+        description: "ProtonDB export filename or official link (for example reports_nov1_2026.tar.gz)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: protondb-import
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    # Never run code from a dispatch-selected branch with Cloudflare credentials.
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      archive: ${{ steps.export.outputs.archive }}
+      manifest_sha256: ${{ steps.manifest.outputs.sha256 }}
+    steps:
+      # Actions are pinned to commit SHAs; the comment records the release tag.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Select export
+        id: export
+        env:
+          REQUESTED_ARCHIVE: ${{ inputs.archive }}
+        run: |
+          archive=$(bun scripts/protondb/preview.ts resolve "$REQUESTED_ARCHIVE")
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - name: Download export
+        env:
+          ARCHIVE: ${{ steps.export.outputs.archive }}
+        run: |
+          curl --fail --location --proto '=https' --proto-redir '=https' \
+            --max-filesize 536870912 --max-time 600 --retry 3 \
+            --output "$RUNNER_TEMP/$ARCHIVE" \
+            "https://raw.githubusercontent.com/bdefore/protondb-data/master/reports/$ARCHIVE"
+      - name: Preview against D1
+        env:
+          ARCHIVE: ${{ steps.export.outputs.archive }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_READ_TOKEN }}
+        run: |
+          bun scripts/protondb/preview.ts preview "$RUNNER_TEMP/$ARCHIVE" "$RUNNER_TEMP/protondb-preview.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "If the report says **Ready for approval**, approve the \`protondb-import\` environment to write it to D1." >> "$GITHUB_STEP_SUMMARY"
+      - name: Hash preview manifest
+        id: manifest
+        run: echo "sha256=$(sha256sum "$RUNNER_TEMP/protondb-preview.json" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      # The import job only consumes the sanitized JSONL; it never parses the raw archive
+      # while holding the write token. The archive is kept so import can re-verify its hash.
+      - name: Save preview and export
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: protondb-preview
+          path: |
+            ${{ runner.temp }}/protondb-preview.json
+            ${{ runner.temp }}/protondb-preview.jsonl
+            ${{ runner.temp }}/${{ steps.export.outputs.archive }}
+          if-no-files-found: error
+          retention-days: 7
+
+  import:
+    needs: preview
+    # Never run code from a dispatch-selected branch with the production D1 write token.
+    # The `protondb-import` environment must require reviewers (and prevent self-review)
+    # and restrict deployments to the default branch in GitHub repository settings.
+    # Store CLOUDFLARE_D1_WRITE_TOKEN as an environment secret scoped to this job.
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    environment: protondb-import
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: protondb-preview
+          path: ${{ runner.temp }}/protondb-preview
+      - name: Verify downloaded preview manifest
+        env:
+          MANIFEST_SHA256: ${{ needs.preview.outputs.manifest_sha256 }}
+        working-directory: ${{ runner.temp }}/protondb-preview
+        run: printf '%s  %s\n' "$MANIFEST_SHA256" protondb-preview.json | sha256sum --check --strict
+      - name: Import approved reports
+        env:
+          ARCHIVE: ${{ needs.preview.outputs.archive }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
+        run: bun scripts/protondb/import.ts "$RUNNER_TEMP/protondb-preview/$ARCHIVE" "$RUNNER_TEMP/protondb-preview/protondb-preview.json" | tee -a "$GITHUB_STEP_SUMMARY"
