@@ -51,11 +51,11 @@ const statsSql = `INSERT INTO game_stats (app_id,total,works,tweaks,issues,block
  SELECT ?,count(*),coalesce(sum(outcome='works'),0),coalesce(sum(outcome='tweaks'),0),coalesce(sum(outcome='issues'),0),coalesce(sum(outcome='blocked'),0),coalesce(sum(outcome='unknown'),0),max(tested_at)
  FROM reports WHERE app_id=? AND visibility='public'
  ON CONFLICT(app_id) DO UPDATE SET total=excluded.total,works=excluded.works,tweaks=excluded.tweaks,issues=excluded.issues,blocked=excluded.blocked,unknown=excluded.unknown,latest=excluded.latest`;
-const ratingSql = `INSERT INTO rating_stats (app_id,total,works,tweaks,issues,blocked,unknown,next_expiry)
- SELECT ?,count(*),coalesce(sum(outcome='works'),0),coalesce(sum(outcome='tweaks'),0),coalesce(sum(outcome='issues'),0),coalesce(sum(outcome='blocked'),0),coalesce(sum(outcome='unknown'),0),min(tested_at)+?
- FROM (SELECT outcome,tested_at,row_number() OVER (PARTITION BY source,CASE WHEN source='community' THEN author_id ELSE id END,CASE WHEN source='community' THEN platform ELSE '' END ORDER BY tested_at DESC,updated_at DESC,id DESC) AS rn
+const ratingSql = `INSERT INTO rating_stats (app_id,total,works,tweaks,issues,blocked,unknown,contributors,next_expiry)
+ SELECT ?,count(*),coalesce(sum(outcome='works'),0),coalesce(sum(outcome='tweaks'),0),coalesce(sum(outcome='issues'),0),coalesce(sum(outcome='blocked'),0),coalesce(sum(outcome='unknown'),0),count(DISTINCT CASE WHEN outcome != 'unknown' THEN CASE WHEN source='community' THEN author_id ELSE 'protondb:' || id END END),min(tested_at)+?
+ FROM (SELECT outcome,tested_at,source,id,author_id,row_number() OVER (PARTITION BY source,CASE WHEN source='community' THEN author_id ELSE id END,CASE WHEN source='community' THEN platform ELSE '' END ORDER BY tested_at DESC,updated_at DESC,id DESC) AS rn
  FROM reports WHERE app_id=? AND visibility='public' AND tested_at>?) WHERE rn=1
- ON CONFLICT(app_id) DO UPDATE SET total=excluded.total,works=excluded.works,tweaks=excluded.tweaks,issues=excluded.issues,blocked=excluded.blocked,unknown=excluded.unknown,next_expiry=excluded.next_expiry`;
+ ON CONFLICT(app_id) DO UPDATE SET total=excluded.total,works=excluded.works,tweaks=excluded.tweaks,issues=excluded.issues,blocked=excluded.blocked,unknown=excluded.unknown,contributors=excluded.contributors,next_expiry=excluded.next_expiry`;
 const yearMs = 365 * 86400 * 1000;
 
 export function batchStatements(

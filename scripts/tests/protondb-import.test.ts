@@ -277,7 +277,7 @@ test("import batches update counts and ratings and are safe to retry", () => {
   db.exec(`CREATE TABLE games (app_id INTEGER PRIMARY KEY,title TEXT NOT NULL);
  CREATE TABLE reports (id TEXT PRIMARY KEY,short_id TEXT UNIQUE,app_id INTEGER,source TEXT,author_id TEXT,visibility TEXT,tested_at INTEGER,updated_at INTEGER DEFAULT 1,platform TEXT,runner TEXT,outcome TEXT,proton_version TEXT,game_version TEXT,distro TEXT,cpu TEXT,gpu TEXT,ram TEXT,notes TEXT,launch_options TEXT,details TEXT);
  CREATE TABLE game_stats (app_id INTEGER PRIMARY KEY,total INTEGER,works INTEGER,tweaks INTEGER,issues INTEGER,blocked INTEGER,unknown INTEGER,latest INTEGER);
- CREATE TABLE rating_stats (app_id INTEGER PRIMARY KEY,total INTEGER,works INTEGER,tweaks INTEGER,issues INTEGER,blocked INTEGER,unknown INTEGER,next_expiry INTEGER);
+ CREATE TABLE rating_stats (app_id INTEGER PRIMARY KEY,total INTEGER,works INTEGER,tweaks INTEGER,issues INTEGER,blocked INTEGER,unknown INTEGER,contributors INTEGER,next_expiry INTEGER);
  CREATE TABLE import_runs (version TEXT PRIMARY KEY,status TEXT,added INTEGER,skipped INTEGER DEFAULT 0);
  INSERT INTO import_runs (version,status,added) VALUES ('v','running:1',0);`);
   const rows = [convertReport(input, hash, 0), convertReport(input, hash, 1)];
@@ -290,7 +290,7 @@ test("import batches update counts and ratings and are safe to retry", () => {
   run();
   expect(db.query("SELECT count(*) AS n FROM reports").get()).toEqual({ n: 2 });
   expect(db.query("SELECT total,works FROM game_stats WHERE app_id=123").get()).toEqual({ total: 2, works: 2 });
-  expect(db.query("SELECT total,works FROM rating_stats WHERE app_id=123").get()).toEqual({ total: 2, works: 2 });
+  expect(db.query("SELECT total,works,contributors FROM rating_stats WHERE app_id=123").get()).toEqual({ total: 2, works: 2, contributors: 2 });
   expect(db.query("SELECT added FROM import_runs WHERE version='v'").get()).toEqual({ added: 2 });
   db.close();
 });
