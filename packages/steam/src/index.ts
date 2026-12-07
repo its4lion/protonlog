@@ -8,7 +8,12 @@ const categories: DeckStatus[] = ["unknown", "unsupported", "playable", "verifie
 type StoreBrowseItem = {
   appid?: number;
   success?: number;
-  platforms?: { windows?: boolean; mac?: boolean; steamos_linux?: boolean };
+  platforms?: {
+    windows?: boolean;
+    mac?: boolean;
+    steamos_linux?: boolean;
+    steam_deck_compat_category?: number;
+  };
 };
 
 type StoreEntry = {
@@ -35,25 +40,42 @@ async function requestJson<T>(url: URL, cache?: RequestCache, timeoutMs = 10_000
   return response.json() as Promise<T>;
 }
 
-export async function fetchNativeLinuxSupport(appIds: number[]) {
+export type SteamPlatformSupport = {
+  nativeLinux?: boolean;
+  deckStatus?: DeckStatus;
+};
+
+export async function fetchSteamPlatformSupport(appIds: number[]) {
   const url = new URL("/IStoreBrowseService/GetItems/v1/", webApi);
   url.searchParams.set(
     "input_json",
     JSON.stringify({
       ids: appIds.map((appid) => ({ appid })),
       context: { country_code: "US", language: "english" },
-      data_request: { include_platforms: true },
+      data_request: { include_platforms: true, include_deck_compatibility: true },
     }),
   );
   const { response } = await requestJson<{ response?: { store_items?: StoreBrowseItem[] } }>(url);
   if (!response?.store_items?.length) throw new Error("Steam returned no platform data.");
-  const platformsById = new Map<number, boolean>();
+  const platformsById = new Map<number, SteamPlatformSupport>();
   for (const { appid, success, platforms } of response.store_items) {
     if (!appid || success !== 1 || !platforms) continue;
-    if (typeof platforms.steamos_linux === "boolean") platformsById.set(appid, platforms.steamos_linux);
-    else if (platforms.windows || platforms.mac) platformsById.set(appid, false);
+    let nativeLinux: boolean | undefined;
+    if (typeof platforms.steamos_linux === "boolean") nativeLinux = platforms.steamos_linux;
+    else if (platforms.windows || platforms.mac) nativeLinux = false;
+    const deckStatus = categories[platforms.steam_deck_compat_category ?? 0] ?? "unknown";
+    platformsById.set(appid, { nativeLinux, deckStatus });
   }
   return platformsById;
+}
+
+export async function fetchNativeLinuxSupport(appIds: number[]) {
+  const support = await fetchSteamPlatformSupport(appIds);
+  return new Map(
+    [...support].flatMap(([appid, value]) =>
+      value.nativeLinux === undefined ? [] : [[appid, value.nativeLinux] as const],
+    ),
+  );
 }
 
 function plainText(text: string | undefined, max: number) {

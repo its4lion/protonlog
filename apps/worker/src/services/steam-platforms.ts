@@ -1,10 +1,11 @@
 import { games } from "@protonlog/d1";
-import { fetchNativeLinuxSupport } from "@protonlog/steam";
+import type { DeckStatus } from "@protonlog/catalog";
+import { fetchSteamPlatformSupport } from "@protonlog/steam";
 import { and, inArray, isNull, lt, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 const batchSize = 96;
-const batchesPerRun = 4;
+const batchesPerRun = 8;
 const refreshInterval = 30 * 24 * 60 * 60 * 1000;
 
 export async function syncSteamPlatforms(binding: D1Database, checkedAt = new Date()) {
@@ -29,23 +30,32 @@ export async function syncSteamPlatforms(binding: D1Database, checkedAt = new Da
   for (let offset = 0; offset < dueGames.length; offset += batchSize) {
     batches.push(dueGames.slice(offset, offset + batchSize).map(({ appId }) => appId));
   }
-  const updates = await Promise.all(
-    batches.map(async (appIds) => {
-      const support = await fetchNativeLinuxSupport(appIds);
-      return [true, false, undefined].flatMap((nativeLinux) => {
-        const matching = appIds.filter((id) => support.get(id) === nativeLinux);
-        return matching.length
-          ? [
-              db
-                .update(games)
-                .set({ nativeLinux, platformsCheckedAt: checkedAt })
-                .where(and(due, inArray(games.appId, matching))),
-            ]
-          : [];
-      });
-    }),
-  );
-  const [first, ...rest] = updates.flat();
-  await db.batch([first, ...rest]);
-  return dueGames.length;
+  let updated = 0;
+  for (const appIds of batches) {
+    const support = await fetchSteamPlatformSupport(appIds);
+    const groups = new Map<
+      string,
+      { nativeLinux: boolean | null; deckStatus: DeckStatus | null; appIds: number[] }
+    >();
+    for (const appId of appIds) {
+      const value = support.get(appId);
+      if (!value) continue;
+      const nativeLinux = value.nativeLinux ?? null;
+      const deckStatus = value.deckStatus ?? null;
+      const key = `${nativeLinux}:${deckStatus}`;
+      const group = groups.get(key);
+      if (group) group.appIds.push(appId);
+      else groups.set(key, { nativeLinux, deckStatus, appIds: [appId] });
+    }
+    const statements = [...groups.values()].map(({ nativeLinux, deckStatus, appIds: matching }) =>
+      db
+        .update(games)
+        .set({ nativeLinux, deckStatus, platformsCheckedAt: checkedAt })
+        .where(and(due, inArray(games.appId, matching))),
+    );
+    const [first, ...rest] = statements;
+    if (first) await db.batch([first, ...rest]);
+    updated += [...groups.values()].reduce((total, group) => total + group.appIds.length, 0);
+  }
+  return updated;
 }
