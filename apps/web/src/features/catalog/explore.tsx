@@ -32,12 +32,12 @@ type ExploreGame = Game & { latestReport?: number | null; steamOnly?: boolean };
 type ExplorePage = { items: ExploreGame[]; hasNext: boolean; total: number };
 type Filter = { name: string; label: string; options: Record<string, string> };
 const tierTextColors: Record<string, string> = {
-  native: "text-sky-700 dark:text-sky-300",
-  platinum: "text-teal-700 dark:text-teal-200",
-  gold: "text-amber-700 dark:text-amber-200",
-  silver: "text-slate-600 dark:text-slate-200",
-  bronze: "text-orange-700 dark:text-orange-200",
-  borked: "text-rose-700 dark:text-rose-300",
+  native: "text-sky-600 dark:text-sky-400",
+  platinum: "text-teal-600 dark:text-teal-300",
+  gold: "text-amber-600 dark:text-amber-300",
+  silver: "text-slate-500 dark:text-slate-300",
+  bronze: "text-orange-600 dark:text-orange-300",
+  borked: "text-rose-600 dark:text-rose-300",
   pending: "text-muted-foreground",
   unrated: "text-muted-foreground",
 };

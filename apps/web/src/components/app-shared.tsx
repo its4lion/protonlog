@@ -1,4 +1,4 @@
-import { BookOpenIcon, CompassIcon, FileTextIcon, GaugeIcon, HelpCircleIcon, LibraryIcon, ShieldCheckIcon, UploadIcon, UsersIcon } from "lucide-react";
+import { BookOpenIcon, CompassIcon, GaugeIcon, HelpCircleIcon, LibraryIcon, ShieldCheckIcon, UploadIcon, UsersIcon } from "lucide-react";
 
 export const navGroups = [
   { label: "", items: [
@@ -15,6 +15,5 @@ export const navGroups = [
 export const footerNavLinks = [
   { title: "Help", url: "/help", icon: <HelpCircleIcon /> },
   { title: "About", url: "/about", icon: <BookOpenIcon /> },
-  { title: "Data sources", url: "/about#data-license", icon: <FileTextIcon /> },
 ];
 export const navLinks = [...navGroups.flatMap((group) => group.items), ...footerNavLinks];

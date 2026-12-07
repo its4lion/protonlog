@@ -58,11 +58,12 @@ import {
 } from "../../lib/api";
 
 const badgeTones: Record<string, string> = {
-  native: "border-[#3c5a72] bg-[#1c2b38] text-[#c5deff]",
-  platinum: "border-[#406264] bg-[#1e3238] text-[#c7f1ee]",
-  gold: "border-[#745934] bg-[#372b1d] text-[#f5d58c]",
-  silver: "border-[#555e73] bg-[#272d3a] text-[#d8dff1]",
-  bronze: "border-[#714c39] bg-[#3a2923] text-[#edb398]",
+  native: "border-sky-400/45 bg-sky-400/15 text-sky-100",
+  platinum: "border-teal-400/45 bg-teal-400/15 text-teal-100",
+  gold: "border-amber-400/45 bg-amber-400/15 text-amber-100",
+  silver: "border-slate-300/40 bg-slate-300/10 text-slate-100",
+  bronze: "border-orange-400/45 bg-orange-400/15 text-orange-100",
+  borked: "border-rose-400/45 bg-rose-400/15 text-rose-100",
   works: "border-[#285141] bg-[#162e27] text-[#9de5c4]",
   tweaks: "border-[#604927] bg-[#302619] text-[#f3cd93]",
   issues: "border-[#673c31] bg-[#352220] text-[#f7aa96]",
@@ -97,8 +98,8 @@ export function GameGrid({
   const rows = variant === "rows";
   if (libraryView === "grid") {
     const tierColors: Record<string, string> = {
-      native: "text-sky-700 dark:text-sky-300", platinum: "text-teal-700 dark:text-teal-200", gold: "text-amber-700 dark:text-amber-200",
-      silver: "text-slate-600 dark:text-slate-200", bronze: "text-orange-700 dark:text-orange-200", borked: "text-rose-700 dark:text-rose-300",
+      native: "text-sky-600 dark:text-sky-400", platinum: "text-teal-600 dark:text-teal-300", gold: "text-amber-600 dark:text-amber-300",
+      silver: "text-slate-500 dark:text-slate-300", bronze: "text-orange-600 dark:text-orange-300", borked: "text-rose-600 dark:text-rose-300",
     };
     return (
       <div className="grid grid-cols-2 gap-2 @lg:grid-cols-3 @3xl:grid-cols-4">

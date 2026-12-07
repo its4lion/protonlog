@@ -20,8 +20,15 @@ const ratingDescriptions: Record<keyof typeof compatibilityTiers, string> = {
   unrated: "No clear community outcome.",
 };
 const tierColors: Record<keyof typeof compatibilityTiers, string> = {
-  native: "bg-sky-300", platinum: "bg-teal-200", gold: "bg-amber-200", silver: "bg-slate-200",
-  bronze: "bg-orange-200", borked: "bg-rose-300", pending: "bg-muted-foreground", outdated: "bg-muted-foreground", unrated: "bg-muted-foreground",
+  native: "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.55)]",
+  platinum: "bg-teal-400 shadow-[0_0_8px_rgba(45,212,191,0.55)]",
+  gold: "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]",
+  silver: "bg-slate-300 shadow-[0_0_8px_rgba(203,213,225,0.35)]",
+  bronze: "bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.5)]",
+  borked: "bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.5)]",
+  pending: "bg-muted-foreground",
+  outdated: "bg-muted-foreground",
+  unrated: "bg-muted-foreground",
 };
 
 function About() {
