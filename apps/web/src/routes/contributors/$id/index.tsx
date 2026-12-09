@@ -12,6 +12,7 @@ export const Route = createFileRoute("/contributors/$id/")({ component: Contribu
 
 type ContributorData = {
   display_name: string; avatar: string | null; reports: Report[]; hasNext: boolean;
+  is_self: boolean;
   stats: { published_reports: number; games_tested: number; latest_report: number | null };
 };
 
@@ -41,10 +42,19 @@ function Identity({ data }: { data: ContributorData }) {
         <AvatarFallback className="text-xl font-semibold">{data.display_name.charAt(0).toUpperCase()}</AvatarFallback>
       </Avatar>
       <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">Community contributor</p>
+        <p className="text-xs text-muted-foreground">{data.is_self ? "Your public profile" : "Community contributor"}</p>
         <h1 className="mt-1 break-words text-2xl font-semibold tracking-tight @md:text-3xl">{data.display_name}</h1>
       </div>
     </div>
+  );
+}
+
+function ProfileNotice({ data }: { data: ContributorData }) {
+  if (!data.is_self || data.stats.published_reports > 0) return null;
+  return (
+    <p className="border-b border-border px-4 py-3 text-sm text-muted-foreground md:px-6">
+      This is how your public profile looks. Publish your first report to make it visible to everyone.
+    </p>
   );
 }
 
@@ -97,6 +107,7 @@ function Contributor() {
               </div>
               <ProfileStats stats={profile.stats} />
             </header>
+          <ProfileNotice data={profile} />
           {reportSection}
         </div>
       ) : <Loading error={result.error} />}

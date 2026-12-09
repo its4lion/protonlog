@@ -457,11 +457,11 @@ test("account and contributor pages read saved profiles without Steam profile re
     const contributorData = await contributor.json() as Record<string, unknown>;
     expect(contributorData).toMatchObject({ display_name: "User B", avatar: "https://avatars.steamstatic.com/test.jpg" });
     expect(contributorData).not.toHaveProperty("has_avatar");
-    db.exec("UPDATE user SET public_author = 0 WHERE id = 'user-b'");
-    expect((await fetchPage("/api/contributors/76561198000000001")).status).toBe(404);
-    const privateReports = await fetchPage("/api/games/1003/reports?device=desktop").then((response) => response.json()) as { items: { author_name: string | null; author_steam_id: string | null }[] };
-    expect(privateReports.items[0]).toMatchObject({ author_name: null, author_steam_id: null });
-    db.exec("UPDATE user SET public_author = 1 WHERE id = 'user-b'");
+    const publicReports = await fetchPage("/api/games/1003/reports?device=desktop").then((response) => response.json()) as { items: { author_name: string | null; author_steam_id: string | null }[] };
+    expect(publicReports.items[0]).toMatchObject({
+      author_name: "User B",
+      author_steam_id: "76561198000000001",
+    });
     expect((await fetchPage("/api/admin")).status).toBe(200);
     expect((await fetchPage("/api/moderation/accounts/76561198000000001")).status).toBe(200);
     expect(outboundRequests).toBe(0);
@@ -646,4 +646,39 @@ test("resolved flag details are redacted and old flags are removed", async () =>
   await purgeFlagPii(binding as never, now);
   expect(db.query("SELECT detail FROM report_flags WHERE id = 'old-detail'").get()).toEqual({ detail: "" });
   expect(db.query("SELECT id FROM report_flags WHERE id = 'expired-flag'").get()).toBeNull();
+});
+
+test("contributors can preview their own public profile before publishing", async () => {
+  db.exec("INSERT INTO user (id,steam_id,name,email) VALUES ('profile-owner','76561198000000010','Profile Owner','profile-owner@example.test')");
+  const profileToken = "profile-session-token";
+  db.query("INSERT INTO session (id,token,user_id,expires_at) VALUES (?,?,?,?)").run(
+    "profile-session",
+    profileToken,
+    "profile-owner",
+    Date.now() + 3600_000,
+  );
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(profileToken));
+  const profileCookie = `protonlog-edge.session_token=${encodeURIComponent(`${profileToken}.${btoa(String.fromCharCode(...new Uint8Array(signature)))}`)}`;
+  const profilePath = "/api/contributors/76561198000000010";
+
+  const own = await request(profilePath, { headers: { cookie: profileCookie } });
+  expect(own.status).toBe(200);
+  expect(await own.json()).toMatchObject({
+    is_self: true,
+    display_name: "Profile Owner",
+    stats: { published_reports: 0, games_tested: 0, latest_report: null },
+    reports: [],
+    hasNext: false,
+  });
+
+  // Other visitors still cannot tell whether an empty account exists.
+  expect((await request(profilePath, { headers: { cookie: "" } })).status).toBe(404);
+  expect((await request(profilePath)).status).toBe(404);
 });

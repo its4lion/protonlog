@@ -48,7 +48,7 @@ authRoutes.post("/api/auth/update-user", async (c) => {
   const input = await c.req.json().catch(() => null);
   if (!input || typeof input !== "object" || Array.isArray(input))
     return c.json({ error: "Check your preferences." }, 400);
-  const allowed = ["preferredDevice", "reducedEffects", "includeProtondb", "publicAuthor"];
+  const allowed = ["preferredDevice", "reducedEffects", "includeProtondb"];
   if (Object.keys(input).some((key) => !allowed.includes(key)))
     return c.json({ error: "Check your preferences." }, 400);
   return auth.handler(
@@ -67,7 +67,6 @@ authRoutes.get("/api/session", async (c) => {
       preferred_device: user.preferred_device,
       reduced_effects: user.reduced_effects,
       include_protondb: user.include_protondb,
-      public_author: user.public_author,
     },
   );
 });

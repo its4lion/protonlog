@@ -15,7 +15,6 @@ export const userFields = {
   ban_expires: storedValue<number | null>(users.banExpires),
   reports_muted: storedValue<number | null>(users.reportsMuted),
   reports_mute_expires_at: storedValue<number | null>(users.reportsMuteExpiresAt),
-  public_author: storedValue<number>(users.publicAuthor),
 };
 export const profileFields = {
   ...userFields,

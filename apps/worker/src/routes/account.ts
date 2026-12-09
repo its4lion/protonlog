@@ -135,12 +135,14 @@ accountRoutes.get("/api/contributors/:id", async (c) => {
       steam_id: users.steamId,
       name: users.name,
       image: users.image,
-      public_author: users.publicAuthor,
     })
     .from(users)
     .where(eq(users.steamId, id))
     .get();
-  if (!contributor || !contributor.public_author) return c.json({ error: "Contributor not found." }, 404);
+  if (!contributor) return c.json({ error: "Contributor not found." }, 404);
+  // A signed-in contributor can preview their own profile before it has any
+  // published reports.
+  const isSelf = (await viewer(c))?.steam_id === id;
   const page = Math.min(10_000, Math.max(1, Math.floor(Number(c.req.query("page")) || 1)));
   const [published, stats] = await Promise.all([db
     .select({
@@ -167,8 +169,10 @@ accountRoutes.get("/api/contributors/:id", async (c) => {
     }).from(reports).where(and(eq(reports.authorId, contributor.id), isPublicReport)).get(),
   ]);
   // Do not expose whether an account exists unless it has at least one public report.
-  if (!stats || stats.published_reports === 0) return c.json({ error: "Contributor not found." }, 404);
+  if (!isSelf && (!stats || stats.published_reports === 0))
+    return c.json({ error: "Contributor not found." }, 404);
   return c.json({
+    is_self: isSelf,
     display_name:
       (contributor.name === `Steam User ${contributor.steam_id}` ? null : contributor.name) ||
       "ProtonLog contributor",

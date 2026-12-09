@@ -20,7 +20,6 @@ export const user = sqliteTable("user", {
   preferredDevice: text("preferred_device", { enum: ["deck", "desktop", "handheld", "unknown"] }),
   reducedEffects: integer("reduced_effects", { mode: "boolean" }).default(false).notNull(),
   includeProtondb: integer("include_protondb", { mode: "boolean" }).default(true).notNull(),
-  publicAuthor: integer("public_author", { mode: "boolean" }).default(true).notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).default(sql`(unixepoch() * 1000)`).notNull(),
 });
 

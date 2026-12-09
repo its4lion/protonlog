@@ -1096,10 +1096,9 @@ function Questionnaire({ game, profile }: { game: Game; profile: Profile }) {
               )}
               {actualStep === 6 && (
                 <p className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
-                  I agree that my report may be published as part of ProtonLog’s ODbL-licensed database. Unless I
-                  turn off “Show my Steam profile on reports” in settings, my Steam display name, avatar, and
-                  profile link will appear publicly with this report. Hardware and playtime details may also be
-                  public.{" "}
+                  I agree that my report may be published as part of ProtonLog’s ODbL-licensed database. My Steam
+                  display name, avatar, and profile link will appear publicly with this report. Hardware and
+                  playtime details may also be public.{" "}
                   <a className="underline underline-offset-4" href="/settings#preferences">
                     Privacy settings
                   </a>{" "}
