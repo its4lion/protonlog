@@ -354,7 +354,6 @@ export async function reportList(binding: D1Database, appId: number, query: Filt
         author_name: sql<string | null>`CASE WHEN ${users.name} = 'Steam User ' || ${users.steamId} THEN NULL ELSE ${users.name} END`,
         author_avatar: users.image,
         author_steam_id: users.steamId,
-        author_public: storedValue<number>(users.publicAuthor),
         author_report_count: scalar<number>(
           db
             .select({ total: count() })
@@ -369,21 +368,6 @@ export async function reportList(binding: D1Database, appId: number, query: Filt
       })
       .from(reports)
       .leftJoin(users, eq(users.id, reports.authorId));
-  const publicAuthor = <
-    T extends {
-      author_name: string | null;
-      author_steam_id: string | null;
-      author_avatar: string | null;
-      author_public: number | null;
-    },
-  >(
-    row: T,
-  ) => {
-    const { author_public, ...rest } = row;
-    return author_public === 0
-      ? { ...rest, author_name: null, author_steam_id: null, author_avatar: null }
-      : rest;
-  };
   const list = selectReports()
     .where(where)
     .orderBy(filters.sort === "oldest" ? asc(reports.testedAt) : desc(reports.testedAt), reports.id)
@@ -400,7 +384,7 @@ export async function reportList(binding: D1Database, appId: number, query: Filt
     : [];
   if (filtersApplied.length) {
     const [items, counts, pinned] = await db.batch([list, countMatches, ...linked]);
-    return { items: items.map(publicAuthor), counts, linked: pinned?.[0] ? publicAuthor(pinned[0]) : null };
+    return { items, counts, linked: pinned?.[0] ?? null };
   }
   const [items, [summary], pinned] = await db.batch([list, stats, ...linked]);
   const counts = summary
@@ -408,7 +392,7 @@ export async function reportList(binding: D1Database, appId: number, query: Filt
         .filter(([, total]) => total > 0)
         .map(([outcome, total]) => ({ outcome, total }))
     : await countMatches;
-  return { items: items.map(publicAuthor), counts, linked: pinned?.[0] ? publicAuthor(pinned[0]) : null };
+  return { items, counts, linked: pinned?.[0] ?? null };
 }
 
 export function refreshStats(db: ReturnType<typeof drizzle>, appId: number) {

@@ -101,7 +101,6 @@ type ProfileData = {
     preferred_device: string | null;
     reduced_effects: number;
     include_protondb: number;
-    public_author: number;
     reports_muted: number | null;
   };
   devices: Device[];
@@ -477,7 +476,6 @@ export function Profile() {
   const user = result.data?.user;
   const effectsId = useId();
   const protondbId = useId();
-  const publicAuthorId = useId();
   useEffect(() => {
     if (user) {
       setPreferredDevice(user.preferred_device ?? "all");
@@ -519,27 +517,6 @@ export function Profile() {
                       setCommunityReportsOnly(!enabled);
                       toast.add({
                         title: enabled ? "ProtonDB reports included" : "ProtonDB reports hidden",
-                        type: "success",
-                      });
-                    }
-                  }}
-                />
-              </div>
-              <div className="flex items-center justify-between gap-4 border-b border-border py-4 text-sm">
-                <label htmlFor={publicAuthorId} className="min-w-0 font-medium">
-                  Show my Steam profile on reports
-                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                    Link your Steam name and avatar on public reports. Turn off to publish anonymously.
-                  </span>
-                </label>
-                <Switch
-                  id={publicAuthorId}
-                  checked={!!user.public_author}
-                  disabled={action.pending}
-                  onCheckedChange={async (enabled) => {
-                    if (await action.run("/api/auth/update-user", { publicAuthor: enabled })) {
-                      toast.add({
-                        title: enabled ? "Steam profile shown on reports" : "Reports will publish anonymously",
                         type: "success",
                       });
                     }

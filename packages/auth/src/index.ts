@@ -93,12 +93,6 @@ export function authFor(env: AuthBindings) {
           defaultValue: true,
           validator: { input: z.boolean() },
         },
-        publicAuthor: {
-          type: "boolean",
-          required: false,
-          defaultValue: true,
-          validator: { input: z.boolean() },
-        },
       },
     },
     session: {
