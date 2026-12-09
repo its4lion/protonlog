@@ -1,6 +1,5 @@
 import {
   compatibilityTiers,
-  confidenceLevels,
   deckStatuses,
   type OutcomeCounts,
   outcomes,
@@ -206,7 +205,6 @@ const rankedTiers: readonly string[] = ["borked", "bronze", "silver", "gold", "p
 
 function GameRating({ game, tier }: { game: Game; tier: string }) {
   const rank = rankedTiers.indexOf(tier);
-  const confidence = game.confidence as keyof typeof confidenceLevels | undefined;
   const trend = game.trend as keyof typeof trendDirections | undefined;
   const trendingTier = game.trendingTier as keyof typeof compatibilityTiers | undefined;
   return (
@@ -215,16 +213,6 @@ function GameRating({ game, tier }: { game: Game; tier: string }) {
     >
       <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <strong className="text-base leading-tight">{label(compatibilityTiers, tier)}</strong>
-        {typeof game.score === "number" && (game.reportCount ?? 0) > 0 && (
-          <span className="text-xs font-medium text-white/80" title="Weighted compatibility score">
-            {game.score}/100
-          </span>
-        )}
-        {confidence && (
-          <span className="text-xs text-white/75" title="How strong the report evidence is">
-            {confidenceLevels[confidence]} confidence
-          </span>
-        )}
       </span>
       {rank >= 0 && (
         <span className="flex w-28 items-center gap-1" aria-hidden>
@@ -240,7 +228,7 @@ function GameRating({ game, tier }: { game: Game; tier: string }) {
         <span className="flex items-center gap-1 text-xs text-white/75">
           {trend === "up" ? <TrendingUp size={13} aria-hidden /> : trend === "down" ? <TrendingDown size={13} aria-hidden /> : null}
           {trendDirections[trend]}
-          {trendingTier && trend !== "stable" ? ` · ${compatibilityTiers[trendingTier]}` : ""}
+          {trendingTier && trend !== "stable" ? ` - ${compatibilityTiers[trendingTier]}` : ""}
         </span>
       )}
     </span>
@@ -332,7 +320,7 @@ function ReportMultiplayer({ checks }: { checks: NonNullable<ReportDetails["chec
           else if (check.attempted !== undefined) progress = check.attempted ? "Attempted" : "Not tried";
           const appraisal = check.appraisal ? reportAppraisals[check.appraisal] : null;
           const status = check.status === "issue" ? "Had an issue" : check.status === "ok" ? "No issues" : null;
-          const value = problems || [progress, appraisal].filter(Boolean).join(" · ") || status || "Not recorded";
+          const value = problems || [progress, appraisal].filter(Boolean).join(" - ") || status || "Not recorded";
           return (
             <li key={name}>
               <strong>{name}</strong>
@@ -357,7 +345,7 @@ function reportPlaytime(details: ReportDetails | null): string | null {
     totalMinutes !== undefined ? `${formatPlaytime(totalMinutes)} overall` : null,
     linuxMinutes !== undefined ? `${formatPlaytime(linuxMinutes)} on Linux` : null,
   ].filter(Boolean);
-  if (breakdown.length) return breakdown.join(" · ");
+  if (breakdown.length) return breakdown.join(" - ");
   return details?.playtimeHours === undefined ? null : `${details.playtimeHours.toLocaleString()} h played`;
 }
 
@@ -515,7 +503,7 @@ export function ReportCard({
               {controls.length > 0 && (
                 <p className="mt-2 text-sm text-muted-foreground">
                   <strong className="mr-1.5 text-foreground">Controls</strong>
-                  {controls.join(" · ")}
+                  {controls.join(" - ")}
                 </p>
               )}
               {(details?.batteryChanged !== undefined || details?.batteryTuningNotes) && (
@@ -630,7 +618,7 @@ function SteamDetails({
               </section>
               <section>
                 <h2>Native platforms</h2>
-                <p>{info.data.nativePlatforms.join(" · ") || "Platform details unavailable"}</p>
+                <p>{info.data.nativePlatforms.join(" - ") || "Platform details unavailable"}</p>
                 {info.data.requirements.map(({ platform, items }) => (
                   <Disclosure
                     className="mt-2 border-t border-border text-sm [&_button]:cursor-pointer [&_button]:px-0 [&_button]:text-foreground [&_ul]:my-1.5 [&_ul]:mb-2.5 [&_ul]:list-disc [&_ul]:wrap-anywhere [&_ul]:pl-5 [&_ul]:text-muted-foreground"
@@ -802,57 +790,6 @@ export function GamePage() {
               </div>
             ))}
           </dl>
-          <div className="mt-3 border-t border-border pt-3">
-            <h3 className="text-xs font-semibold">Why this rating</h3>
-            <dl className="mt-2 grid gap-1.5 text-xs text-muted-foreground">
-              {game.confidence && (
-                <div className="flex justify-between gap-2">
-                  <dt>Confidence</dt>
-                  <dd className="text-right text-foreground">
-                    {confidenceLevels[game.confidence as keyof typeof confidenceLevels] ?? game.confidence}
-                    {typeof game.confidenceScore === "number" ? ` · ${game.confidenceScore}/100` : ""}
-                  </dd>
-                </div>
-              )}
-              {typeof game.score === "number" && (game.reportCount ?? 0) > 0 && (
-                <div className="flex justify-between gap-2">
-                  <dt>Compatibility score</dt>
-                  <dd className="tabular-nums text-foreground">{game.score}/100</dd>
-                </div>
-              )}
-              {game.trend && game.trend !== "unknown" && (
-                <div className="flex justify-between gap-2">
-                  <dt>Trend</dt>
-                  <dd className="text-right text-foreground">
-                    {trendDirections[game.trend as keyof typeof trendDirections] ?? game.trend}
-                    {game.trendingTier
-                      ? ` · ${compatibilityTiers[game.trendingTier as keyof typeof compatibilityTiers] ?? game.trendingTier}`
-                      : ""}
-                  </dd>
-                </div>
-              )}
-              {typeof game.recent === "number" && game.recent > 0 && (
-                <div className="flex justify-between gap-2">
-                  <dt>Recent rated reports</dt>
-                  <dd className="tabular-nums text-foreground">{game.recent}</dd>
-                </div>
-              )}
-              {typeof game.devices === "number" && game.devices > 0 && (
-                <div className="flex justify-between gap-2">
-                  <dt>Report spread</dt>
-                  <dd className="text-right text-foreground">
-                    {game.devices} device {game.devices === 1 ? "type" : "types"}
-                    {typeof game.sources === "number" && game.sources > 0
-                      ? ` · ${game.sources} ${game.sources === 1 ? "source" : "sources"}`
-                      : ""}
-                  </dd>
-                </div>
-              )}
-            </dl>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Confidence weighs report count, recency, outcome agreement, and hardware/source diversity.
-            </p>
-          </div>
         </>
       ) : (
         <p className="text-xs text-muted-foreground">
