@@ -3,7 +3,8 @@ import { TooltipProvider } from "@protonlog/ui/components/tooltip";
 import { createRootRoute, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppShell } from "../components/app-shell";
-import { NavLink, type Session, useResource } from "../lib/api";
+import { ErrorPage } from "../components/error-page";
+import { type Session, useResource } from "../lib/api";
 
 function Layout() {
   const [profileVersion, setProfileVersion] = useState(0);
@@ -36,13 +37,31 @@ function Layout() {
 export const Route = createRootRoute({
   component: Layout,
   notFoundComponent: () => (
-    <main className="mx-auto grid w-full max-w-[790px] flex-1 content-start gap-3 py-8" id="main">
-      <div className="mb-6 grid gap-2">
-        <h1>Page not found</h1>
-      </div>
-      <NavLink href="/" className="w-fit rounded-md border border-input px-3 py-2 text-sm font-semibold">
-        Go home
-      </NavLink>
-    </main>
+    <ErrorPage
+      description="That link may be broken, or the page was moved. Try exploring the reports catalog instead."
+      image={{ height: 400, src: "/404-cat.webp", width: 600 }}
+      title="Page not found"
+    />
+  ),
+  errorComponent: ({ error, reset }) => (
+    <ErrorPage
+      code="500"
+      description={
+        <>
+          The app hit an unexpected error while rendering this page. Try again — if it keeps happening,{" "}
+          <a
+            className="text-foreground underline underline-offset-4"
+            href="https://github.com/its4lion/protonlog/issues/new"
+          >
+            report it on GitHub
+          </a>
+          .
+        </>
+      }
+      detail={import.meta.env.DEV ? (error instanceof Error ? error.message : String(error)) : undefined}
+      onRetry={reset}
+      standalone
+      title="Something went wrong"
+    />
   ),
 });
