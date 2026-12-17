@@ -15,6 +15,7 @@ import {
   runners,
   type ReportCheck,
   type ReportDetails,
+  type ReportObservation,
 } from "@protonlog/catalog";
 import { Alert } from "@protonlog/ui/components/alert";
 import { Button } from "@protonlog/ui/components/button";
@@ -50,7 +51,7 @@ import {
   StepperTrigger,
 } from "@protonlog/ui/components/reui/stepper";
 import { ArrowRight, CheckIcon, FileText, Search } from "lucide-react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { PageShell } from "../../components/page-shell";
 import { GameArtwork } from "../../components/game-artwork";
@@ -69,6 +70,7 @@ import {
 import { AddDeviceDialog } from "../account/account";
 import { ReportCard } from "../game/game";
 import { SearchBox, Select } from "../catalog/catalog";
+import { parseJsonObject } from "../../lib/utils";
 import {
   clearReportDraft,
   multiplayerObservation,
@@ -175,6 +177,57 @@ const newDraft = (): Draft => ({
   notes: "",
 });
 
+function draftFromReport(report: Report): Draft {
+  const details = parseJsonObject<ReportDetails>(report.details) ?? {};
+  const draft = newDraft();
+  const launcher = details.launcher;
+  if (launcher && launcher !== "Steam" && launcher !== "Bottles") {
+    draft.launcher = "Other";
+    draft.otherLauncher = launcher;
+  } else if (launcher) {
+    draft.launcher = launcher;
+  }
+  draft.runner =
+    report.runner !== "unknown" && Object.hasOwn(runners, report.runner) ? report.runner : "official";
+  draft.protonVersion = report.proton_version ?? "";
+  draft.gameVersion = report.game_version ?? "";
+  const tested = new Date(report.tested_at);
+  if (Number.isFinite(tested.getTime())) draft.testedOn = tested.toISOString().slice(0, 10);
+  draft.launchOptions = report.launch_options ?? "";
+  draft.methods = details.customizationMethods ?? [];
+  draft.tweaks = details.tweaks ?? "";
+  draft.controlLayout = details.controlLayout ?? "";
+  draft.controlChanges = details.controlChanges ?? "";
+  draft.controlCustomizations = details.controlCustomizations ?? [];
+  draft.batteryChanged = details.batteryChanged;
+  draft.batteryTuningNotes = details.batteryTuningNotes ?? "";
+  draft.verdict = details.verdict;
+  draft.outOfBox = details.outOfBox;
+  draft.headline = details.headline ?? "";
+  draft.notes = report.notes ?? "";
+  for (const [key, check] of Object.entries(details.checks ?? {}) as [
+    ReportCheck,
+    ReportObservation | undefined,
+  ][]) {
+    if (!check || !Object.hasOwn(reportChecks, key)) continue;
+    if (
+      (key === "online" || key === "local") &&
+      (check.attempted !== undefined || check.played !== undefined || check.appraisal)
+    ) {
+      draft.multiplayer[key] = {
+        ...(check.attempted !== undefined ? { attempted: check.attempted } : {}),
+        ...(check.played !== undefined ? { played: check.played } : {}),
+        ...(check.appraisal ? { appraisal: check.appraisal } : {}),
+      };
+    } else if (check.status) {
+      draft.checks[key] = check.status;
+    }
+    if (check.note) draft.notesByCheck[key] = check.note;
+    if (check.problems?.length) draft.problems[key] = check.problems;
+  }
+  return draft;
+}
+
 function Choices({
   label,
   value,
@@ -264,40 +317,85 @@ function TextField({
     </label>
   );
 }
-export function ContributePage() {
+export function ContributePage({ editId }: { editId?: string }) {
   const query = useSearchParams();
-  const appId = query.get("appId") ?? "";
+  const currentPath = useRouterState({ select: (state) => state.location.pathname + state.location.searchStr });
+  const editing = Boolean(editId);
+  const saved = useResource<Report>(editId ? `/api/reports/${encodeURIComponent(editId)}/mine` : null);
+  const appId = editing ? (saved.data ? String(saved.data.app_id) : "") : (query.get("appId") ?? "");
   const validId = /^\d+$/.test(appId);
   const profile = useResource<Profile>("/api/profile");
   const game = useResource<{ game: Game }>(validId ? `/api/games/${appId}` : null);
+  const title = editing ? "Edit report" : "Submit a report";
   if (profile.data?.user.reports_muted)
     return (
       <PageShell width="narrow">
-        <h1 className="text-xl font-semibold">Submit a report</h1>
+        <h1 className="text-xl font-semibold">{title}</h1>
         <Alert className="mt-4">Your account cannot submit or edit reports.</Alert>
       </PageShell>
     );
-  if (!validId)
+  if (!editing && !validId)
     return (
       <ContributeStart key={profile.data?.user.steam_id ?? "guest"} profile={profile.data} error={profile.error} />
     );
-  if (profile.error instanceof RequestError && profile.error.status === 401)
+  const signedOut = [profile.error, saved.error].some(
+    (error) => error instanceof RequestError && error.status === 401,
+  );
+  if (signedOut)
     return (
       <PageShell width="narrow">
-        <h1 className="text-xl font-semibold">Submit a report</h1>
-        <a className="mt-4 inline-flex underline" href={signIn(`/contribute?appId=${appId}`)}>
+        <h1 className="text-xl font-semibold">{title}</h1>
+        <a className="mt-4 inline-flex underline" href={signIn(currentPath)}>
           Sign in with Steam
         </a>
       </PageShell>
     );
-  if (!profile.data || !game.data)
+  const editReport = editing ? saved.data : undefined;
+  if (editing && saved.error)
     return (
       <PageShell width="narrow">
-        <Loading error={profile.error ?? game.error} />
+        <h1 className="text-xl font-semibold">{title}</h1>
+        <Alert variant="destructive" className="mt-4">
+          {saved.error.message}
+        </Alert>
+        <Button
+          className="mt-4"
+          nativeButton={false}
+          variant="outline"
+          render={<NavLink href="/profile#reports" />}
+        >
+          Back to settings
+        </Button>
+      </PageShell>
+    );
+  if (editReport?.visibility && editReport.visibility !== "public")
+    return (
+      <PageShell width="narrow">
+        <h1 className="text-xl font-semibold">{title}</h1>
+        <Alert className="mt-4">This report is under moderation review and cannot be edited.</Alert>
+        <Button
+          className="mt-4"
+          nativeButton={false}
+          variant="outline"
+          render={<NavLink href="/profile#reports" />}
+        >
+          Back to settings
+        </Button>
+      </PageShell>
+    );
+  if (!profile.data || !game.data || (editing && !editReport))
+    return (
+      <PageShell width="narrow">
+        <Loading error={profile.error ?? saved.error ?? game.error} />
       </PageShell>
     );
   return (
-    <Questionnaire key={`${profile.data.user.steam_id}:${appId}`} game={game.data.game} profile={profile.data} />
+    <Questionnaire
+      key={editReport ? `edit:${editReport.id}` : `${profile.data.user.steam_id}:${appId}`}
+      game={game.data.game}
+      profile={profile.data}
+      editReport={editReport}
+    />
   );
 }
 
@@ -411,18 +509,22 @@ function ResetDraftDialog({
   open,
   onOpenChange,
   onReset,
+  restore = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onReset: () => void;
+  restore?: boolean;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Start over?</DialogTitle>
+          <DialogTitle>{restore ? "Reset changes?" : "Start over?"}</DialogTitle>
           <DialogDescription>
-            Starting over deletes this draft and clears the information you entered.
+            {restore
+              ? "This restores the published report's values and discards your unsaved edits."
+              : "Starting over deletes this draft and clears the information you entered."}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -430,7 +532,7 @@ function ResetDraftDialog({
             Cancel
           </Button>
           <Button type="button" variant="destructive" onClick={onReset}>
-            Delete draft and start over
+            {restore ? "Reset changes" : "Delete draft and start over"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -438,11 +540,21 @@ function ResetDraftDialog({
   );
 }
 
-function Questionnaire({ game, profile }: { game: Game; profile: Profile }) {
+function Questionnaire({
+  game,
+  profile,
+  editReport,
+}: {
+  game: Game;
+  profile: Profile;
+  editReport?: Report;
+}) {
   const navigate = useNavigate();
   const fieldId = useId();
+  const editing = Boolean(editReport);
   const storageKey = reportDraftKey(profile.user.steam_id, game.app_id);
-  const [initial] = useState(() => {
+  const [initial] = useState<Partial<Draft> | undefined>(() => {
+    if (editReport) return draftFromReport(editReport);
     try {
       return readReportDraft(localStorage, profile.user.steam_id, game.app_id) as Partial<Draft> | undefined;
     } catch {
@@ -467,13 +579,33 @@ function Questionnaire({ game, profile }: { game: Game; profile: Profile }) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
-  const [started, setStarted] = useState(!initial);
+  const [started, setStarted] = useState(editing || !initial);
+  const originalReport = editReport;
+  const originalDetails = parseJsonObject<ReportDetails>(originalReport?.details) ?? {};
   const device = devices.find((item) => item.id === draft.deviceId);
+  const platform =
+    device?.platform ??
+    (originalReport && Object.hasOwn(platforms, originalReport.platform) ? originalReport.platform : "desktop");
+  const keepHardware = Boolean(originalReport && !device);
+  const deviceOptions: [string, string][] = [
+    ...(originalReport
+      ? ([
+          [
+            "",
+            `Keep existing hardware · ${platforms[originalReport.platform as keyof typeof platforms] ?? originalReport.platform}`,
+          ],
+        ] as [string, string][])
+      : []),
+    ...devices.map((item): [string, string] => [
+      item.id,
+      `${item.name} · ${platforms[item.platform as keyof typeof platforms]}`,
+    ]),
+  ];
   const visibleStartup = startup.filter((_, index) =>
     startup.slice(0, index).every((key) => draft.checks[key] === "ok"),
   );
   const failed = visibleStartup.some((key) => draft.checks[key] === "issue");
-  const deckExperience = device?.platform === "deck" && !failed;
+  const deckExperience = platform === "deck" && !failed;
   const experienceChecks: ReportCheck[] = [
     ...technical,
     ...multiplayerModes,
@@ -513,23 +645,28 @@ function Questionnaire({ game, profile }: { game: Game; profile: Profile }) {
   const outOfBox = failed ? undefined : draft.outOfBox;
   const testedOutcome = usedTweaks ? "tweaks" : "works";
   const automaticOutcome = hasIssues ? "issues" : hasTestedExperience ? testedOutcome : "unknown";
-  const outcome = failed
+  const fallbackOutcome =
+    originalReport && originalReport.outcome !== "unknown" && Object.hasOwn(outcomes, originalReport.outcome)
+      ? (originalReport.outcome as keyof typeof outcomes)
+      : "unknown";
+  const outcome: keyof typeof outcomes = failed
     ? "blocked"
-    : (reportOutcomeFromVerdict(verdict, outOfBox, usedTweaks) ?? automaticOutcome);
+    : (reportOutcomeFromVerdict(verdict, outOfBox, usedTweaks) ??
+      (automaticOutcome === "unknown" ? fallbackOutcome : automaticOutcome));
   const actualStep = Math.min(Math.max(Number(draft.step) || 0, 0), steps.length - 1);
   function patch(update: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...update }));
     setError("");
   }
   useEffect(() => {
-    if (!started || submitted) return;
+    if (!started || submitted || originalReport) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify({ version: reportDraftVersion, draft }));
       setStorageStatus("saved");
     } catch {
       setStorageStatus("unavailable");
     }
-  }, [draft, storageKey, started, submitted]);
+  }, [draft, storageKey, started, submitted, originalReport]);
   function updateCheck(key: ReportCheck, value: Answer) {
     patch({ checks: { ...draft.checks, [key]: value } });
   }
@@ -537,15 +674,18 @@ function Questionnaire({ game, profile }: { game: Game; profile: Profile }) {
     patch({ notesByCheck: { ...draft.notesByCheck, [key]: value } });
   }
   function reset() {
-    try {
-      clearReportDraft(localStorage, profile.user.steam_id, game.app_id);
-    } catch {}
-    setDraft(newDraft());
+    if (!originalReport) {
+      try {
+        clearReportDraft(localStorage, profile.user.steam_id, game.app_id);
+      } catch {}
+    }
+    setDraft(originalReport ? draftFromReport(originalReport) : newDraft());
     setConfirmReset(false);
     setStarted(true);
   }
   function next() {
-    if (actualStep === 0 && !device) return setError("Choose a saved device before continuing.");
+    if (actualStep === 0 && !device && !originalReport)
+      return setError("Choose a saved device before continuing.");
     if (actualStep === 1 && draft.launcher === "Other" && !draft.otherLauncher.trim())
       return setError("Enter the launcher name.");
     if (actualStep === 1 && draft.runner === "custom" && !draft.protonVersion.trim())
@@ -583,7 +723,7 @@ function Questionnaire({ game, profile }: { game: Game; profile: Profile }) {
     headline: draft.headline || undefined,
     launcher: draft.launcher === "Other" ? draft.otherLauncher.trim() : draft.launcher,
     customizationMethods: draft.methods,
-    tweaks: draft.methods.length ? draft.tweaks || undefined : undefined,
+    tweaks: draft.tweaks || undefined,
     ...(deckExperience && {
       controlLayout: draft.controlLayout || undefined,
       controlChanges: draft.controlChanges || undefined,
@@ -601,26 +741,30 @@ function Questionnaire({ game, profile }: { game: Game; profile: Profile }) {
     app_id: game.app_id,
     tested_at: new Date(`${draft.testedOn}T00:00:00Z`).getTime(),
     source: "community",
-    platform: device?.platform ?? "unknown",
+    platform,
     runner: draft.runner,
     outcome,
     proton_version: draft.protonVersion || null,
     game_version: draft.gameVersion || null,
-    distro: device?.distro || null,
-    cpu: device?.cpu || null,
-    gpu: device?.gpu || null,
-    ram: device?.ram || null,
+    distro: device?.distro || (keepHardware ? originalReport?.distro : undefined) || null,
+    cpu: device?.cpu || (keepHardware ? originalReport?.cpu : undefined) || null,
+    gpu: device?.gpu || (keepHardware ? originalReport?.gpu : undefined) || null,
+    ram: device?.ram || (keepHardware ? originalReport?.ram : undefined) || null,
     notes: draft.notes,
     launch_options: draft.launchOptions || null,
-    fps: null,
-    details: JSON.stringify({ ...reportDetails, kernel: device?.kernel, gpuDriver: device?.gpuDriver }),
+    fps: originalReport?.fps ?? null,
+    details: JSON.stringify({
+      ...reportDetails,
+      kernel: device?.kernel ?? (keepHardware ? originalDetails.kernel : undefined),
+      gpuDriver: device?.gpuDriver ?? (keepHardware ? originalDetails.gpuDriver : undefined),
+    }),
     author_name: profile.user.display_name,
     author_steam_id: profile.user.steam_id,
     author_avatar: profile.user.avatar,
     author_report_count: 0,
   };
   async function submit() {
-    if (!device) {
+    if (!device && !originalReport) {
       patch({ step: 0 });
       setError("Choose a saved device.");
       return;
@@ -638,29 +782,61 @@ function Questionnaire({ game, profile }: { game: Game; profile: Profile }) {
     setPending(true);
     setError("");
     try {
-      const result = await mutate<{ visibility: string }>("/api/reports", {
-        appId: String(game.app_id),
-        deviceId: device.id,
-        platform: device.platform,
-        runner: draft.runner,
-        protonVersion: draft.protonVersion,
-        gameVersion: draft.gameVersion,
-        testedOn: draft.testedOn,
-        outcome,
-        notes: draft.notes,
-        launchOptions: draft.launchOptions,
-        fps: "",
-        details: reportDetails,
-      });
+      const result = await mutate<{ visibility: string }>(
+        originalReport ? `/api/reports/${originalReport.id}` : "/api/reports",
+        {
+          appId: String(game.app_id),
+          deviceId: device?.id ?? "",
+          platform,
+          runner: draft.runner,
+          protonVersion: draft.protonVersion,
+          gameVersion: draft.gameVersion,
+          testedOn: draft.testedOn,
+          outcome,
+          notes: draft.notes,
+          launchOptions: draft.launchOptions,
+          fps: originalReport?.fps ?? "",
+          details: {
+            ...reportDetails,
+            ...(keepHardware
+              ? { kernel: originalDetails.kernel, gpuDriver: originalDetails.gpuDriver }
+              : {}),
+          },
+          ...(keepHardware && originalReport
+            ? {
+                distro: originalReport.distro ?? "",
+                cpu: originalReport.cpu ?? "",
+                gpu: originalReport.gpu ?? "",
+                ram: originalReport.ram ?? "",
+              }
+            : {}),
+        },
+        originalReport ? "PUT" : "POST",
+      );
       setSubmitted(true);
-      try {
-        clearReportDraft(localStorage, profile.user.steam_id, game.app_id);
-      } catch {}
+      if (!originalReport) {
+        try {
+          clearReportDraft(localStorage, profile.user.steam_id, game.app_id);
+        } catch {}
+      }
       toast.add({
-        title: result.visibility === "public" ? "Your report is published" : "Your report was saved",
+        title: originalReport
+          ? "Report updated"
+          : result.visibility === "public"
+            ? "Your report is published"
+            : "Your report was saved",
         type: "success",
       });
-      void navigate({ to: "/games/$id", params: { id: String(game.app_id) }, hash: "reports", replace: true });
+      if (originalReport)
+        void navigate({
+          to: "/contributors/$id",
+          params: { id: profile.user.steam_id },
+          search: { status: "report-saved" },
+          hash: "reports",
+          replace: true,
+        });
+      else
+        void navigate({ to: "/games/$id", params: { id: String(game.app_id) }, hash: "reports", replace: true });
     } catch (reason) {
       setError((reason as Error).message);
     } finally {
@@ -838,20 +1014,29 @@ function Questionnaire({ game, profile }: { game: Game; profile: Profile }) {
             <GameArtwork game={game} />
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">Submit a report</p>
+            <p className="text-xs text-muted-foreground">{editing ? "Update report" : "Submit a report"}</p>
             <h1 className="mt-1 break-words text-xl font-semibold tracking-tight">{game.title}</h1>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground" role="status">
-            {storageStatus === "saved" ? "Draft saved on this browser" : "Draft could not be saved"}
+            {editing
+              ? "Editing published report"
+              : storageStatus === "saved"
+                ? "Draft saved on this browser"
+                : "Draft could not be saved"}
           </span>
           <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmReset(true)}>
-            Start over
+            {editing ? "Reset changes" : "Start over"}
           </Button>
         </div>
       </div>
-      <ResetDraftDialog open={confirmReset} onOpenChange={setConfirmReset} onReset={reset} />
+      <ResetDraftDialog
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        onReset={reset}
+        restore={editing}
+      />
       <Stepper
         value={actualStep + 1}
         onValueChange={(value) => {
@@ -886,12 +1071,15 @@ function Questionnaire({ game, profile }: { game: Game; profile: Profile }) {
                     label="Which device did you use?"
                     value={draft.deviceId}
                     onChange={(value) => patch({ deviceId: value })}
-                    options={devices.map((item) => [
-                      item.id,
-                      `${item.name} · ${platforms[item.platform as keyof typeof platforms]}`,
-                    ])}
+                    options={deviceOptions}
                   />
-                  {!devices.length && <p className="text-sm text-muted-foreground">No saved devices yet.</p>}
+                  {!devices.length && (
+                    <p className="text-sm text-muted-foreground">
+                      {editing
+                        ? "No saved devices yet. Keep the existing hardware or add a device."
+                        : "No saved devices yet."}
+                    </p>
+                  )}
                   <div>
                     <AddDeviceDialog
                       onAdded={async () => {
@@ -1115,7 +1303,7 @@ function Questionnaire({ game, profile }: { game: Game; profile: Profile }) {
                 </Button>
                 {actualStep === 6 ? (
                   <Button disabled={pending} onClick={() => void submit()}>
-                    {pending ? "Submitting…" : "Submit report"}
+                    {pending ? (editing ? "Saving…" : "Submitting…") : editing ? "Save changes" : "Submit report"}
                   </Button>
                 ) : (
                   <Button onClick={next}>Continue</Button>

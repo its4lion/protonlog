@@ -44,7 +44,7 @@ export function AppSidebar({ pathname, user }: { pathname?: string; user?: Sessi
                 {group.items.map((item) => (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
-                      isActive={item.url === pathname || (item.url === "/admin" && Boolean(pathname?.startsWith("/admin/"))) || (item.url === "/moderation" && Boolean(pathname?.startsWith("/moderation/")))}
+                      isActive={item.url === pathname || (item.url === "/contribute" && /^\/reports\/[^/]+\/edit$/.test(pathname ?? "")) || (item.url === "/admin" && Boolean(pathname?.startsWith("/admin/"))) || (item.url === "/moderation" && Boolean(pathname?.startsWith("/moderation/")))}
                       tooltip={item.title}
                       render={<NavLink href={item.url} />}
                     >

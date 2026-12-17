@@ -1,45 +1,86 @@
 import { platforms, reportViews } from "@protonlog/catalog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@protonlog/ui/components/tabs";
+import { Button } from "@protonlog/ui/components/button";
+import { Tabs, TabsList, TabsTrigger } from "@protonlog/ui/components/tabs";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ReportLinks } from "../../components/report-links";
 import { PageShell } from "../../components/page-shell";
-import { Loading, type Report, useResource, useSearchParams } from "../../lib/api";
+import { ReportLinks } from "../../components/report-links";
+import { EmptyState } from "../../components/widgets";
+import { Loading, NavLink, type Report, useResource, useSearchParams } from "../../lib/api";
 
 export const Route = createFileRoute("/activity/")({ component: Activity });
+
+const views = { ...reportViews, unknown: platforms.unknown };
 
 function Activity() {
   const navigate = useNavigate();
   const requested = useSearchParams().get("device");
-  const views = { ...reportViews, unknown: platforms.unknown };
   const device = requested && Object.hasOwn(views, requested) ? requested : "all";
   const result = useResource<Report[]>(device === "all" ? "/api/activity" : `/api/activity?device=${device}`);
   return (
-    <PageShell width="narrow">
-      <header className="mb-6 grid gap-2">
-        <h1 className="text-xl font-semibold tracking-tight">Report activity</h1>
-      </header>
-      <Tabs
-        value={device}
-        onValueChange={(value) => {
-          void navigate({ to: "/activity", search: value === "all" ? {} : { device: value } });
-        }}
-      >
-        <TabsList
-          aria-label="Report device"
-          className="max-w-full flex-wrap justify-start border bg-card group-data-horizontal/tabs:h-auto"
+    <PageShell className="py-0 sm:py-0">
+      <h1 className="sr-only">Report activity</h1>
+      <div className="-mx-4 -mt-4 md:-mx-6 md:-mt-6">
+        <Tabs
+          value={device}
+          onValueChange={(value) => {
+            if (!value || !Object.hasOwn(views, value)) return;
+            void navigate({
+              to: "/activity",
+              search: value === "all" ? {} : { device: value },
+              resetScroll: false,
+            });
+          }}
+          className="gap-0"
         >
-          {Object.entries(views).map(([key, title]) => (
-            <TabsTrigger key={key} value={key} className="min-h-8">
-              {title}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {Object.keys(views).map((key) => (
-          <TabsContent key={key} value={key} className="text-base">
-            {result.data ? <ReportLinks reports={result.data} /> : <Loading error={result.error} />}
-          </TabsContent>
-        ))}
-      </Tabs>
+          <div className="overflow-x-auto border-b border-border">
+            <TabsList
+              aria-label="Filter reports by device"
+              variant="line"
+              className="!h-12 w-full min-w-max justify-start gap-0 p-0"
+            >
+              {Object.entries(views).map(([key, title]) => (
+                <TabsTrigger
+                  key={key}
+                  value={key}
+                  className="h-full min-w-max flex-1 rounded-none px-4 text-sm after:!bottom-0 md:px-6"
+                >
+                  {title}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          <section aria-labelledby="activity-reports-title" className="min-w-0">
+            <h2 id="activity-reports-title" className="sr-only">
+              Latest published reports
+            </h2>
+            {result.data ? (
+              result.data.length ? (
+                <ReportLinks reports={result.data} />
+              ) : (
+                <div className="px-4 py-8 md:px-6">
+                  <EmptyState
+                    title={device === "all" ? "No reports yet" : "No reports for this device yet"}
+                    description={
+                      device === "all"
+                        ? "Published compatibility reports will appear here."
+                        : "Try another device or explore games in the catalog."
+                    }
+                    action={
+                      <Button nativeButton={false} variant="outline" render={<NavLink href="/explore" />}>
+                        Explore games
+                      </Button>
+                    }
+                  />
+                </div>
+              )
+            ) : (
+              <div className="px-4 py-4 md:px-6">
+                <Loading variant="reports" error={result.error} />
+              </div>
+            )}
+          </section>
+        </Tabs>
+      </div>
     </PageShell>
   );
 }

@@ -85,7 +85,7 @@ catalogRoutes.get("/api/activity", async (c) => {
   const { device } = parseReportFilters(c.req.query());
   return c.json(
     await drizzle(c.env.DB)
-      .select({ ...activityFields, title: games.title })
+      .select({ ...activityFields, title: games.title, proton_version: reports.protonVersion })
       .from(reports)
       .innerJoin(games, eq(games.appId, reports.appId))
       .where(and(isPublicReport, device === "all" ? undefined : eq(reports.platform, device), c.req.query("communityOnly") === "1" ? eq(reports.source, "community") : undefined))

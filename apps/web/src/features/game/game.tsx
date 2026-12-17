@@ -22,7 +22,6 @@ import {
   trendDirections,
 } from "@protonlog/catalog";
 import { reportPageSize } from "@protonlog/contracts";
-import { Alert } from "@protonlog/ui/components/alert";
 import { Badge } from "@protonlog/ui/components/badge";
 import { Button } from "@protonlog/ui/components/button";
 import {
@@ -40,7 +39,6 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@protonlog/ui/components/combobox";
-import { DialogClose } from "@protonlog/ui/components/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@protonlog/ui/components/tabs";
 import {
   DropdownMenu,
@@ -50,49 +48,38 @@ import {
 } from "@protonlog/ui/components/dropdown-menu";
 import { FilterDock } from "../../components/filter-dock";
 import { Switch } from "@protonlog/ui/components/switch";
-import { Textarea } from "@protonlog/ui/components/textarea";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronDown, CircleAlert, CircleCheck, Flag, SlidersHorizontal, TrendingDown, TrendingUp } from "lucide-react";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import steamIcon from "../../assets/steam.svg";
 import { Disclosure } from "../../components/controls";
 import {
   actionLinkClassName,
-  dialogActionsClassName,
   edgeToolbarButtonClassName,
   fieldLabelClassName,
-  filledActionLinkClassName,
   primaryButtonClassName,
-  textareaClassName,
 } from "../../components/app-styles";
 import { CopyLinkButton } from "../../components/copy-link-button";
+import { FlagReportDialog } from "../../components/flag-report-dialog";
 import { GameArtwork } from "../../components/game-artwork";
 import { ReportText } from "../../components/report-text";
 import { ProtonDBSettingsLink } from "../../components/protondb-settings-link";
-import {
-  ContributorAvatar,
-  EmptyState,
-  PendingButton,
-  ReportDialog,
-  SuccessAlert,
-} from "../../components/widgets";
+import { ContributorAvatar, EmptyState } from "../../components/widgets";
 import { PageShell } from "../../components/page-shell";
 import {
   date,
   type Game,
   Loading,
-  mutate,
   NavLink,
   permalink,
   type Report,
   type Session,
-  signIn,
   useResource,
   useSearchParams,
 } from "../../lib/api";
 import { parseJsonObject } from "../../lib/utils";
-import { Field, FilterSelect, Pagination, Select, statusBadgeClassName } from "../catalog/catalog";
+import { Field, FilterSelect, Pagination, statusBadgeClassName } from "../catalog/catalog";
 
 const filterNames = ["q", "outcome", "cpu", "gpu", "distro", "runner", "age", "version", "issue", "sort"];
 const filterKey = "protonlog-report-filters";
@@ -113,88 +100,21 @@ function FlagDialog({
   user: Session | null | undefined;
   initial: boolean;
 }) {
-  const detailsId = useId();
   const [open, setOpen] = useState(initial);
-  const [status, setStatus] = useState("");
-  const [pending, setPending] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    const input = Object.fromEntries(new FormData(event.currentTarget));
-    if (!input.reason) {
-      setStatus("Choose a reason.");
-      setPending(false);
-      return;
-    }
-    try {
-      await mutate(`/api/reports/${report.id}/flag`, input);
-      setStatus("sent");
-    } catch (error) {
-      setStatus((error as Error).message);
-    } finally {
-      setPending(false);
-    }
-  }
-  const close = (label: string) => <DialogClose className={actionLinkClassName}>{label}</DialogClose>;
+  const [sent, setSent] = useState(false);
   return (
-    <ReportDialog
-      open={open}
-      onOpenChange={setOpen}
-      className="max-h-[min(34rem,calc(100dvh-2rem))] overflow-auto border-input bg-card"
-      title="Flag report"
-      description={`Report from ${date(report.tested_at)}. Your flag goes to ProtonLog moderators.`}
-      trigger={
-        <Button
-          variant="ghost"
-          type="button"
-          className="inline-flex min-h-8 items-center gap-2 text-muted-foreground hover:text-foreground"
-        >
-          <Flag size={14} aria-hidden />
-          {status === "sent" ? "Flag sent" : "Flag report"}
-        </Button>
-      }
-    >
-      {status === "sent" ? (
-        <div className="grid gap-[13px]">
-          <SuccessAlert>Report flagged for review.</SuccessAlert>
-          <div className={dialogActionsClassName}>{close("Done")}</div>
-        </div>
-      ) : !user ? (
-        <div className={dialogActionsClassName}>
-          {close("Cancel")}
-          <a className={filledActionLinkClassName} href={signIn(permalink(report.app_id, report.short_id, true))}>
-            Sign in with Steam
-          </a>
-        </div>
-      ) : (
-        <form className="grid gap-[13px]" onSubmit={submit}>
-          <Select
-            required
-            label="Reason"
-            name="reason"
-            options={{
-              "": "Choose a reason",
-              spam: "Spam",
-              harassment: "Harassment",
-              privacy: "Private information",
-              "wrong-game": "Wrong game or configuration",
-              other: "Other",
-            }}
-          />
-          <label className={fieldLabelClassName} htmlFor={detailsId}>
-            <span>Details (optional)</span>
-            <Textarea id={detailsId} className={textareaClassName} name="detail" maxLength={400} rows={4} />
-          </label>
-          {status && <Alert variant="destructive">{status}</Alert>}
-          <div className={dialogActionsClassName}>
-            {close("Cancel")}
-            <PendingButton className={primaryButtonClassName} type="submit" loading={pending}>
-              Send to moderators
-            </PendingButton>
-          </div>
-        </form>
-      )}
-    </ReportDialog>
+    <>
+      <Button
+        variant="ghost"
+        type="button"
+        className="inline-flex min-h-8 items-center gap-2 text-muted-foreground hover:text-foreground"
+        onClick={() => setOpen(true)}
+      >
+        <Flag size={14} aria-hidden />
+        {sent ? "Flag sent" : "Flag report"}
+      </Button>
+      <FlagReportDialog report={report} user={user} open={open} onOpenChange={setOpen} onSent={() => setSent(true)} />
+    </>
   );
 }
 function label(values: Record<string, string>, key: string) {
@@ -364,6 +284,8 @@ export function ReportCard({
   embedded = false,
   hideHardware = false,
   hideAuthor = false,
+  showGameTitle = false,
+  actions,
 }: {
   report: Report;
   user?: Session | null;
@@ -373,6 +295,8 @@ export function ReportCard({
   embedded?: boolean;
   hideHardware?: boolean;
   hideAuthor?: boolean;
+  showGameTitle?: boolean;
+  actions?: ReactNode;
 }) {
   const details = parseJsonObject<ReportDetails>(report.details);
   const playtime = reportPlaytime(details);
@@ -396,12 +320,33 @@ export function ReportCard({
       }).filter(([, value]) => value);
   const name =
     report.author_name ?? (report.source === "protondb" ? "ProtonDB contributor" : "ProtonLog contributor");
+  const showFlag = !preview && !report.visibility;
   return (
     <li
       id={`report-${report.id}`}
       className={`@container/report-card scroll-mt-4 min-w-0 ${embedded ? "" : "rounded-xl border border-border bg-card p-4 target:border-primary target:ring-2 target:ring-primary/20"} ${highlighted ? "border-primary ring-2 ring-primary/20" : ""}`}
     >
       <div className="grid gap-3">
+        {(showGameTitle && report.title) || actions ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+            {showGameTitle && report.title ? (
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="relative aspect-[460/215] w-24 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
+                  <GameArtwork game={{ app_id: report.app_id, image_url: null }} />
+                </div>
+                <NavLink
+                  href={`/games/${report.app_id}`}
+                  className="w-fit min-w-0 max-w-full break-words text-base font-semibold tracking-tight hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {report.title}
+                </NavLink>
+              </div>
+            ) : (
+              <span />
+            )}
+            {actions && <div className="flex shrink-0 flex-wrap items-center gap-1">{actions}</div>}
+          </div>
+        ) : null}
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           {!hideAuthor && (
             <div className="flex min-w-0 items-center gap-3">
@@ -547,7 +492,7 @@ export function ReportCard({
               </section>
             )}
           </div>
-          {!preview && !report.visibility && (
+          {!actions && showFlag && (
             <div className="mt-3 flex justify-end">
               <FlagDialog report={report} user={user} initial={flag} />
             </div>

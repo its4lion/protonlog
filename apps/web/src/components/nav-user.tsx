@@ -16,7 +16,7 @@ export function NavUser({ user }: { user?: Session | null }) {
     <SidebarMenu className="h-14 border-t p-2"><SidebarMenuItem className="h-full"><DropdownMenu>
       <DropdownMenuTrigger render={<SidebarMenuButton className="h-full text-muted-foreground" />}><Avatar className="size-7">{avatar ? <AvatarImage src={avatar} alt="" /> : null}<AvatarFallback>{name.charAt(0).toUpperCase()}</AvatarFallback></Avatar><span className="min-w-0 truncate font-medium text-sm">{name}</span><ChevronsUpDownIcon className="ml-auto size-3!" /></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48" side={isMobile ? "bottom" : "right"} sideOffset={4}>
-        <DropdownMenuItem render={<NavLink href={`/contributors/${user.steam_id}`} />}><UserIcon />Public profile</DropdownMenuItem>
+        <DropdownMenuItem render={<NavLink href={`/contributors/${user.steam_id}`} />}><UserIcon />Profile</DropdownMenuItem>
         <DropdownMenuItem render={<NavLink href="/settings" />}><SettingsIcon />Settings</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={async () => { const response = await fetch("/api/auth/sign-out", { method: "POST" }); if (response.ok) { clearBrowserReportDrafts(); window.location.assign("/"); } }}><LogOutIcon />Log out</DropdownMenuItem>

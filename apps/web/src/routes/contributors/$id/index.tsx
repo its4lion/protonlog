@@ -1,17 +1,26 @@
-import { outcomes, platforms, runners } from "@protonlog/catalog";
 import { Avatar, AvatarFallback, AvatarImage } from "@protonlog/ui/components/avatar";
-import { Badge } from "@protonlog/ui/components/badge";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
-import { GameArtwork } from "../../../components/game-artwork";
+import { useState } from "react";
 import { PageShell } from "../../../components/page-shell";
-import { Pagination, statusBadgeClassName } from "../../../features/catalog/catalog";
-import { date, Loading, NavLink, permalink, type Report, useResource, useSearchParams } from "../../../lib/api";
+import { ReportActions } from "../../../components/report-actions";
+import { SuccessAlert } from "../../../components/widgets";
+import { Pagination } from "../../../features/catalog/catalog";
+import { ReportCard } from "../../../features/game/game";
+import { date, Loading, type Report, type Session, useResource, useSearchParams } from "../../../lib/api";
 
 export const Route = createFileRoute("/contributors/$id/")({ component: Contributor });
 
+type ContributorReport = Omit<
+  Report,
+  "author_name" | "author_steam_id" | "author_avatar" | "author_report_count"
+>;
+
 type ContributorData = {
-  display_name: string; avatar: string | null; reports: Report[]; hasNext: boolean;
+  display_name: string;
+  avatar: string | null;
+  reports: ContributorReport[];
+  hasNext: boolean;
   is_self: boolean;
   stats: { published_reports: number; games_tested: number; latest_report: number | null };
 };
@@ -42,41 +51,54 @@ function Identity({ data }: { data: ContributorData }) {
         <AvatarFallback className="text-xl font-semibold">{data.display_name.charAt(0).toUpperCase()}</AvatarFallback>
       </Avatar>
       <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{data.is_self ? "Your public profile" : "Community contributor"}</p>
+        <p className="text-xs text-muted-foreground">{data.is_self ? "Your profile" : "Community contributor"}</p>
         <h1 className="mt-1 break-words text-2xl font-semibold tracking-tight @md:text-3xl">{data.display_name}</h1>
       </div>
     </div>
   );
 }
 
-function ProfileNotice({ data }: { data: ContributorData }) {
-  if (!data.is_self || data.stats.published_reports > 0) return null;
+function ProfileReports({
+  profileId,
+  data,
+  user,
+  onDeleted,
+}: {
+  profileId: string;
+  data: ContributorData;
+  user?: Session | null;
+  onDeleted: () => void;
+}) {
+  if (!data.reports.length)
+    return (
+      <p className="px-4 py-10 text-sm text-muted-foreground md:px-6">
+        {data.is_self ? "You haven’t submitted any reports yet." : "No published reports yet."}
+      </p>
+    );
   return (
-    <p className="border-b border-border px-4 py-3 text-sm text-muted-foreground md:px-6">
-      This is how your public profile looks. Publish your first report to make it visible to everyone.
-    </p>
-  );
-}
-
-function ProfileReports({ reports }: { reports: Report[] }) {
-  if (!reports.length) return <p className="px-4 py-10 text-sm text-muted-foreground md:px-6">No published reports yet.</p>;
-  return (
-    <ol className="divide-y divide-border">
-      {reports.map((report) => (
-        <li key={report.id}>
-          <NavLink href={permalink(report.app_id, report.short_id)} className="group flex h-full min-w-0 items-center gap-4 px-4 py-4 hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:px-6">
-            <div className="relative hidden aspect-[460/215] w-28 shrink-0 overflow-hidden bg-muted @sm:block"><GameArtwork game={{ app_id: report.app_id, image_url: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${report.app_id}/header.jpg` }} /></div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                <h3 className="min-w-0 break-words text-sm font-semibold group-hover:underline">{report.title ?? `Steam app ${report.app_id}`}</h3>
-                <time className="shrink-0 text-xs text-muted-foreground">{date(report.tested_at)}</time>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">{platforms[report.platform as keyof typeof platforms] ?? report.platform} · {runners[report.runner as keyof typeof runners] ?? report.runner}</p>
-              <Badge variant="outline" className={`mt-2 ${statusBadgeClassName(report.outcome)}`}>{outcomes[report.outcome as keyof typeof outcomes] ?? report.outcome}</Badge>
-            </div>
-          </NavLink>
-        </li>
-      ))}
+    <ol className="grid content-start gap-2 [&>li]:rounded-none [&>li]:border-x-0">
+      {data.reports.map((report) => {
+        const cardReport: Report = {
+          ...report,
+          author_name: data.display_name,
+          author_steam_id: profileId,
+          author_avatar: data.avatar,
+          author_report_count: data.stats.published_reports,
+        };
+        return (
+          <ReportCard
+            key={report.id}
+            report={cardReport}
+            user={user}
+            showGameTitle
+            actions={
+              data.is_self ? (
+                <ReportActions report={cardReport} user={user} onDeleted={onDeleted} />
+              ) : undefined
+            }
+          />
+        );
+      })}
     </ol>
   );
 }
@@ -84,33 +106,68 @@ function ProfileReports({ reports }: { reports: Report[] }) {
 function Contributor() {
   const { id } = Route.useParams();
   const query = useSearchParams();
-  const result = useResource<ContributorData>(`/api/contributors/${id}?${query}`);
+  const navigate = useNavigate();
+  const [refresh, setRefresh] = useState(0);
+  const result = useResource<ContributorData>(`/api/contributors/${id}?${query}`, refresh, true);
+  const session = useResource<Session | null>("/api/session");
   const profile = result.data;
+  const page = Math.max(1, Number(query.get("page")) || 1);
+  function handleReportDeleted() {
+    if (profile && profile.reports.length <= 1 && page > 1) {
+      const next = new URLSearchParams(query);
+      if (page === 2) next.delete("page");
+      else next.set("page", String(page - 1));
+      void navigate({ to: "/contributors/$id", params: { id }, search: Object.fromEntries(next), resetScroll: false });
+      return;
+    }
+    setRefresh((value) => value + 1);
+  }
   const reportSection = profile && (
-    <section className="min-w-0" aria-labelledby="profile-reports">
+    <section className="min-w-0 scroll-mt-20" id="reports" aria-labelledby="profile-reports">
       <header className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 md:px-6">
-        <h2 id="profile-reports" className="text-base font-semibold">Published reports</h2>
+        <h2 id="profile-reports" className="text-base font-semibold">
+          {profile.is_self ? "Your reports" : "Published reports"}
+        </h2>
         <span className="text-xs text-muted-foreground">{profile.reports.length} on this page</span>
       </header>
-      <ProfileReports reports={profile.reports} />
-      <Pagination path={`/contributors/${id}`} query={query} next={profile.hasNext} className="!my-0 border-t border-border py-2" />
+      <ProfileReports profileId={id} data={profile} user={session.data} onDeleted={handleReportDeleted} />
+      <Pagination
+        path={`/contributors/${id}`}
+        query={query}
+        next={profile.hasNext}
+        label="Profile report pages"
+        className="!my-0 border-t border-border py-2"
+      />
     </section>
   );
   return (
     <PageShell className="py-0 sm:py-0">
       {profile ? (
         <div className="-mx-4 -mt-4 md:-mx-6 md:-mt-6">
-            <header className="border-b border-border px-4 py-7 md:px-6">
+          <header className="border-b border-border px-4 py-7 md:px-6">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
               <Identity data={profile} />
-              <div className="mt-4 flex">
-                <a href={`https://steamcommunity.com/profiles/${id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Steam profile <ArrowUpRight size={14} aria-hidden="true" /></a>
-              </div>
-              <ProfileStats stats={profile.stats} />
-            </header>
-          <ProfileNotice data={profile} />
+              <a
+                href={`https://steamcommunity.com/profiles/${id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-8 shrink-0 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                Steam profile <ArrowUpRight size={14} aria-hidden="true" />
+              </a>
+            </div>
+            <ProfileStats stats={profile.stats} />
+          </header>
+          {profile.is_self && query.get("status") === "report-saved" && (
+            <div className="border-b border-border px-4 py-3 md:px-6">
+              <SuccessAlert>Your report was saved.</SuccessAlert>
+            </div>
+          )}
           {reportSection}
         </div>
-      ) : <Loading error={result.error} />}
+      ) : (
+        <Loading error={result.error} />
+      )}
     </PageShell>
   );
 }
