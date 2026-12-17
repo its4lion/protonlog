@@ -6,6 +6,7 @@ import { catalogRoutes } from "./routes/catalog";
 import { moderationRoutes } from "./routes/moderation";
 import { publicRoutes } from "./routes/public";
 import { reportsRoutes } from "./routes/reports";
+import { seoRoutes } from "./routes/seo";
 import { cacheable } from "./services/cache";
 import { syncSteamPlatforms } from "./services/steam-platforms";
 import { expireRatings } from "./services/rating";
@@ -92,6 +93,7 @@ app.use("/api/*", async (c, next) => {
     c.executionCtx.waitUntil(cache.put(cacheKey, c.res.clone()));
   } else if (!c.res.headers.has("cache-control")) c.res.headers.set("cache-control", "no-store");
 });
+app.route("/", seoRoutes);
 app.route("/", authRoutes);
 app.route("/", catalogRoutes);
 app.route("/", publicRoutes);

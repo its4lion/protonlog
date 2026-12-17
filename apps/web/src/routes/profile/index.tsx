@@ -2,10 +2,16 @@ import { createFileRoute, Navigate, useRouterState } from "@tanstack/react-route
 import { filledActionLinkClassName } from "../../components/app-styles";
 import { PageShell } from "../../components/page-shell";
 import { Loading, type Session, signIn, useResource, useSearchParams } from "../../lib/api";
+import { usePageMeta } from "../../lib/seo";
 
 export const Route = createFileRoute("/profile/")({ component: ProfileRedirect });
 
 function ProfileRedirect() {
+  usePageMeta({
+    title: "Profile",
+    description: "View your ProtonLog profile and compatibility reports.",
+    noindex: true,
+  });
   const query = useSearchParams();
   const hash = useRouterState({ select: (state) => state.location.hash });
   const session = useResource<Session | null>("/api/session");

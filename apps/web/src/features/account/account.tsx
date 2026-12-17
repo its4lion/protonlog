@@ -47,6 +47,7 @@ import {
   useSearchParams,
 } from "../../lib/api";
 import { Field, Select } from "../catalog/catalog";
+import { usePageMeta } from "../../lib/seo";
 import { parseSteamSystemInfo, type SteamSystemInfo } from "./steam-system-info";
 import { mayBeSteamDeck } from "./steam-deck-detection";
 
@@ -421,6 +422,11 @@ function useMutation(refresh?: () => void) {
 }
 
 export function Settings() {
+  usePageMeta({
+    title: "Settings",
+    description: "Manage your ProtonLog preferences and saved devices.",
+    noindex: true,
+  });
   const [refresh, setRefresh] = useState(0);
   const [preferredDevice, setPreferredDevice] = useState<string | null>(null);
   const [reducedEffects, setReducedEffects] = useState<boolean | null>(null);

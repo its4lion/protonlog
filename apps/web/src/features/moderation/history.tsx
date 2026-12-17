@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@protonlog/ui/components/table";
 import { PageShell } from "../../components/page-shell";
 import { Loading, NavLink, permalink, useResource, useSearchParams } from "../../lib/api";
+import { usePageMeta } from "../../lib/seo";
 import { Pagination, SearchBox } from "../catalog/catalog";
 
 type Entry = {
@@ -54,6 +55,11 @@ function ActionDetails({ entry }: { entry: Entry }) {
 }
 
 export function ModerationHistory() {
+  usePageMeta({
+    title: "Moderation history",
+    description: "Review ProtonLog moderation actions.",
+    noindex: true,
+  });
   const query = useSearchParams();
   const navigate = useNavigate();
   const [selected, setSelected] = useState<Entry | null>(null);

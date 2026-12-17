@@ -36,6 +36,7 @@ import { toast } from "@protonlog/ui/components/toast";
 import { PageShell } from "../../components/page-shell";
 import { PendingButton } from "../../components/widgets";
 import { date, Loading, mutate, NavLink, permalink, useResource, useSearchParams } from "../../lib/api";
+import { usePageMeta } from "../../lib/seo";
 import { Pagination, SearchBox } from "../catalog/catalog";
 
 type Account = {
@@ -118,6 +119,11 @@ function Status({ account }: { account: Account }) {
 }
 
 export function Accounts() {
+  usePageMeta({
+    title: "Accounts",
+    description: "Manage ProtonLog accounts.",
+    noindex: true,
+  });
   const query = useSearchParams();
   const q = query.get("q") ?? "";
   const role = query.get("role") ?? "all";
@@ -611,6 +617,11 @@ function AccountRowActionDialog({
 }
 
 export function AccountDetails() {
+  usePageMeta({
+    title: "Account details",
+    description: "Review and manage a ProtonLog account.",
+    noindex: true,
+  });
   const { id } = useParams({ strict: false }) as { id: string };
   const navigate = useNavigate();
   const query = useSearchParams();

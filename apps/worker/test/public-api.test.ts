@@ -87,6 +87,23 @@ test("only canonical aggregate routes are eligible for the public cache", async 
   expect(cacheable(new URL("https://example.test/api/library"))).toBe(false);
 });
 
+test("robots.txt and sitemap.xml describe the public site", async () => {
+  const worker = (await import("../src/index")).default;
+  const robots = await worker.fetch(new Request("https://example.test/robots.txt"), env, { waitUntil() {} } as never);
+  expect(robots.status).toBe(200);
+  expect(robots.headers.get("content-type")).toContain("text/plain");
+  const robotsBody = await robots.text();
+  expect(robotsBody).toContain("Disallow: /admin");
+  expect(robotsBody).toContain("Sitemap: https://example.test/sitemap.xml");
+  const sitemap = await worker.fetch(new Request("https://example.test/sitemap.xml"), env, { waitUntil() {} } as never);
+  expect(sitemap.status).toBe(200);
+  expect(sitemap.headers.get("content-type")).toContain("application/xml");
+  const sitemapBody = await sitemap.text();
+  expect(sitemapBody).toContain("<loc>https://example.test/</loc>");
+  expect(sitemapBody).toContain("<loc>https://example.test/explore</loc>");
+  expect(sitemapBody).toContain("<loc>https://example.test/about</loc>");
+});
+
 test("security headers are set on responses", async () => {
   const worker = (await import("../src/index")).default;
   const globalCaches = globalThis as unknown as { caches?: unknown };
