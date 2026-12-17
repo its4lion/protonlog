@@ -10,6 +10,7 @@ import { edgeToolbarButtonClassName } from "../../components/app-styles";
 import { ProtonDBSettingsLink } from "../../components/protondb-settings-link";
 import { EmptyState } from "../../components/widgets";
 import { api, date, type Game, Loading, NavLink, useResource, useSearchParams } from "../../lib/api";
+import { usePageMeta } from "../../lib/seo";
 import { Badge, FilterSelect, Pagination, SearchBox } from "./catalog";
 
 const sortOptions = {
@@ -108,6 +109,11 @@ function ExploreResults({ games, grid }: { games: ExploreGame[]; grid: boolean }
 }
 
 export function Explore() {
+  usePageMeta({
+    title: "Explore games",
+    description:
+      "Search Steam games by title or App ID and filter Linux and Steam Deck compatibility reports by device, Proton version, badge, and more.",
+  });
   const navigate = useNavigate();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const query = useSearchParams();

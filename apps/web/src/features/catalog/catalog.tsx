@@ -56,6 +56,7 @@ import {
   useResource,
   useSearchParams,
 } from "../../lib/api";
+import { usePageMeta } from "../../lib/seo";
 
 const badgeTones: Record<string, string> = {
   native: "border-sky-400/45 bg-sky-400/15 text-sky-100",
@@ -549,6 +550,11 @@ export function Pagination({
 }
 
 export function Library() {
+  usePageMeta({
+    title: "Library",
+    description: "Browse your Steam library and wishlist with Linux and Steam Deck compatibility ratings.",
+    noindex: true,
+  });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const navigate = useNavigate();

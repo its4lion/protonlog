@@ -6,12 +6,17 @@ import { PageShell } from "../../components/page-shell";
 import { ReportLinks } from "../../components/report-links";
 import { EmptyState } from "../../components/widgets";
 import { Loading, NavLink, type Report, useResource, useSearchParams } from "../../lib/api";
+import { usePageMeta } from "../../lib/seo";
 
 export const Route = createFileRoute("/activity/")({ component: Activity });
 
 const views = { ...reportViews, unknown: platforms.unknown };
 
 function Activity() {
+  usePageMeta({
+    title: "Report activity",
+    description: "The latest Linux and Steam Deck compatibility reports from ProtonLog and ProtonDB.",
+  });
   const navigate = useNavigate();
   const requested = useSearchParams().get("device");
   const device = requested && Object.hasOwn(views, requested) ? requested : "all";

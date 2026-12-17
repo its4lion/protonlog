@@ -71,6 +71,7 @@ import { AddDeviceDialog } from "../account/account";
 import { ReportCard } from "../game/game";
 import { SearchBox, Select } from "../catalog/catalog";
 import { parseJsonObject } from "../../lib/utils";
+import { usePageMeta } from "../../lib/seo";
 import {
   clearReportDraft,
   multiplayerObservation,
@@ -321,6 +322,18 @@ export function ContributePage({ editId }: { editId?: string }) {
   const query = useSearchParams();
   const currentPath = useRouterState({ select: (state) => state.location.pathname + state.location.searchStr });
   const editing = Boolean(editId);
+  usePageMeta(
+    editing
+      ? {
+          title: "Edit report",
+          description: "Update your Steam compatibility report on ProtonLog.",
+          noindex: true,
+        }
+      : {
+          title: "Submit a report",
+          description: "Share how a Steam game runs on Linux or Steam Deck with the ProtonLog community.",
+        },
+  );
   const saved = useResource<Report>(editId ? `/api/reports/${encodeURIComponent(editId)}/mine` : null);
   const appId = editing ? (saved.data ? String(saved.data.app_id) : "") : (query.get("appId") ?? "");
   const validId = /^\d+$/.test(appId);

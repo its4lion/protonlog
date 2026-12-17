@@ -27,6 +27,7 @@ import { Textarea } from "@protonlog/ui/components/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@protonlog/ui/components/tabs";
 import { toast } from "@protonlog/ui/components/toast";
 import { PageShell } from "../../components/page-shell";
+import { usePageMeta } from "../../lib/seo";
 import { PendingButton } from "../../components/widgets";
 import { date, Loading, mutate, NavLink, permalink, type Report, type Session, useResource, useSearchParams } from "../../lib/api";
 import { Pagination } from "../catalog/catalog";
@@ -86,6 +87,11 @@ function readFlags(raw: string): Flag[] {
 }
 
 export function Moderation() {
+  usePageMeta({
+    title: "Moderation",
+    description: "Review flagged and removed ProtonLog reports.",
+    noindex: true,
+  });
   const query = useSearchParams();
   const navigate = useNavigate();
   const requestedView = query.get("view") ?? "all";

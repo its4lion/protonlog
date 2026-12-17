@@ -5,6 +5,7 @@ import { ArrowUpRight } from "lucide-react";
 import { SupportProtonLog } from "../../components/call-to-action-3";
 import { PageShell } from "../../components/page-shell";
 import { useSearchParams } from "../../lib/api";
+import { usePageMeta } from "../../lib/seo";
 
 export const Route = createFileRoute("/about/")({ component: About });
 
@@ -32,6 +33,11 @@ const tierColors: Record<keyof typeof compatibilityTiers, string> = {
 };
 
 function About() {
+  usePageMeta({
+    title: "About ProtonLog",
+    description:
+      "How ProtonLog compatibility ratings work, where the report data comes from, and licensing information.",
+  });
   const status = useSearchParams().get("status");
   const support = (import.meta.env.VITE_SUPPORT_URL as string | undefined)?.trim();
   const supportUrl = support && URL.canParse(support) && new URL(support).protocol === "https:" ? support : null;

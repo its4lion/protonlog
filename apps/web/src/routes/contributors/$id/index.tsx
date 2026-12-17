@@ -8,6 +8,7 @@ import { SuccessAlert } from "../../../components/widgets";
 import { Pagination } from "../../../features/catalog/catalog";
 import { ReportCard } from "../../../features/game/game";
 import { date, Loading, type Report, type Session, useResource, useSearchParams } from "../../../lib/api";
+import { usePageMeta } from "../../../lib/seo";
 
 export const Route = createFileRoute("/contributors/$id/")({ component: Contributor });
 
@@ -111,6 +112,12 @@ function Contributor() {
   const result = useResource<ContributorData>(`/api/contributors/${id}?${query}`, refresh, true);
   const session = useResource<Session | null>("/api/session");
   const profile = result.data;
+  usePageMeta({
+    title: profile ? `${profile.display_name} — ProtonLog contributor` : "Profile",
+    description: profile
+      ? `Linux and Steam Deck compatibility reports for Steam games shared by ${profile.display_name}.`
+      : "Compatibility reports shared by a ProtonLog contributor.",
+  });
   const page = Math.max(1, Number(query.get("page")) || 1);
   function handleReportDeleted() {
     if (profile && profile.reports.length <= 1 && page > 1) {

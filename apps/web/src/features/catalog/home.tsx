@@ -5,6 +5,7 @@ import { useState } from "react";
 import { GameArtwork } from "../../components/game-artwork";
 import { EmptyState } from "../../components/widgets";
 import { type Game, Loading, NavLink, useResource } from "../../lib/api";
+import { usePageMeta } from "../../lib/seo";
 import { GameGrid, SearchBox } from "./catalog";
 
 const shortcuts = [
@@ -65,6 +66,11 @@ function GameSection({ id, title, href, link, games, error, empty, description, 
 }
 
 export function Home() {
+  usePageMeta({
+    title: "ProtonLog — Steam compatibility for Linux and Steam Deck",
+    description:
+      "Find community compatibility reports, Proton versions, fixes, and Steam Deck status for Steam games on Linux.",
+  });
   const navigate = useNavigate();
   const [featuredRoll] = useState(() => Math.random());
   const popular = useResource<{ items: Game[] }>("/api/catalog");

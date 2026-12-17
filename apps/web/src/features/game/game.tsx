@@ -79,6 +79,7 @@ import {
   useSearchParams,
 } from "../../lib/api";
 import { parseJsonObject } from "../../lib/utils";
+import { usePageMeta } from "../../lib/seo";
 import { Field, FilterSelect, Pagination, statusBadgeClassName } from "../catalog/catalog";
 
 const filterNames = ["q", "outcome", "cpu", "gpu", "distro", "runner", "age", "version", "issue", "sort"];
@@ -672,6 +673,12 @@ export function GamePage() {
   const path = `/games/${id}`;
   const session = useResource<Session | null>("/api/session");
   const resource = useResource<{ game: Game }>(`/api/games/${id}`);
+  usePageMeta({
+    title: resource.data ? `${resource.data.game.title} — Linux & Steam Deck compatibility` : "Game compatibility",
+    description: resource.data
+      ? `Community compatibility reports for ${resource.data.game.title} on Linux and Steam Deck: devices, Proton versions, settings, and fixes.`
+      : "Steam game compatibility reports for Linux and Steam Deck.",
+  });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [summarySlot, setSummarySlot] = useState<HTMLElement | null>(null);
   useEffect(() => {

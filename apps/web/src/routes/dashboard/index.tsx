@@ -4,6 +4,7 @@ import { PageShell } from "../../components/page-shell";
 import { GameArtwork } from "../../components/game-artwork";
 import { Badge } from "../../features/catalog/catalog";
 import { date, type Game, Loading, NavLink, useResource } from "../../lib/api";
+import { usePageMeta } from "../../lib/seo";
 
 export const Route = createFileRoute("/dashboard/")({ component: Dashboard });
 
@@ -31,6 +32,11 @@ function Breakdown({ title, description, values, labels, parameter }: { title: s
 }
 
 function Dashboard() {
+  usePageMeta({
+    title: "Stats",
+    description:
+      "Community totals, compatibility ratings, Steam Deck status coverage, and the most reported Steam games on ProtonLog.",
+  });
   const totals = useResource<{ games: number; reports: number; latest: number | null }>("/api/stats");
   const coverage = useResource<Coverage>("/api/coverage");
   const games = useResource<{ items: Game[] }>("/api/catalog?sort=popular");

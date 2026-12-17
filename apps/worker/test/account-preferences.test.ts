@@ -412,6 +412,18 @@ test("admins can mute reports for a signed-in account and restore access", async
   expect(db.query("SELECT id FROM report_flags WHERE id = 'admin-permanent-flag'").get()).toBeNull();
 });
 
+test("flagging a report keeps it visible in the community", async () => {
+  const id = "60000000-0000-4000-8000-000000000002";
+  db.exec("INSERT INTO games (app_id,title) VALUES (1010,'Flag visibility test')");
+  db.query("INSERT INTO reports (id,app_id,author_id,source,visibility,tested_at,platform,runner,outcome) VALUES (?,1010,'user-b','community','public',?,'desktop','official','works')").run(id, Date.now());
+  expect((await request(`/api/reports/${id}/flag`, { method: "POST", body: JSON.stringify({ reason: "spam", detail: "Review this" }) })).status).toBe(200);
+  const gameReports = await request("/api/games/1010/reports?age=all").then((r) => r.json()) as { items: { id: string }[] };
+  expect(gameReports.items.map((item) => item.id)).toContain(id);
+  const profile = await request("/api/contributors/76561198000000001").then((r) => r.json()) as { reports: { id: string }[] };
+  expect(profile.reports.map((report) => report.id)).toContain(id);
+  expect(db.query("SELECT visibility FROM reports WHERE id = ?").get(id)).toEqual({ visibility: "public" });
+});
+
 test("a dismissed flag can be submitted again and returns to moderation", async () => {
   const id = "60000000-0000-4000-8000-000000000001";
   db.exec("INSERT INTO games (app_id,title) VALUES (999,'Flag test')");
