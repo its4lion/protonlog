@@ -43,7 +43,9 @@ const router = {
     .input(z.object({ id: gameId }))
     .output(z.object({ game: gameSchema, summary: summarySchema }))
     .handler(async ({ input, context }) => {
-      const result = await game(context.env.DB, steamAppId(input.id)!);
+      const appId = steamAppId(input.id);
+      if (!appId) throw new ORPCError("BAD_REQUEST", { message: "Invalid Steam App ID." });
+      const result = await game(context.env.DB, appId);
       if (!result) throw new ORPCError("NOT_FOUND", { message: "Game not found." });
       return result;
     }),
@@ -60,8 +62,10 @@ const router = {
     }))
     .handler(async ({ input, context }) => {
       const { id, ...filters } = input;
-      if (!(await game(context.env.DB, steamAppId(id)!))) throw new ORPCError("NOT_FOUND", { message: "Game not found." });
-      const result = await reportList(context.env.DB, steamAppId(id)!, Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])));
+      const appId = steamAppId(id);
+      if (!appId) throw new ORPCError("BAD_REQUEST", { message: "Invalid Steam App ID." });
+      if (!(await game(context.env.DB, appId))) throw new ORPCError("NOT_FOUND", { message: "Game not found." });
+      const result = await reportList(context.env.DB, appId, Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])));
       const currentPage = input.page ?? 1;
       // The public API intentionally omits contributor identity so this feed
       // cannot be joined with the author-free bulk export.

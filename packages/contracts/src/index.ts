@@ -9,7 +9,6 @@ import {
   reportChecks,
   reportOutOfBoxResults,
   reportVerdicts,
-  reportViews,
   runners,
   steamAppId,
 } from "@protonlog/catalog";
@@ -152,7 +151,7 @@ export const reportInput = z.object({
   testedOn: z.iso
     .date()
     .refine(
-      (day) => day >= "2018-08-01" && new Date(day + "T00:00:00Z").getTime() <= Date.now(),
+      (day) => day >= "2018-08-01" && new Date(`${day}T00:00:00Z`).getTime() <= Date.now(),
       "Choose a valid test date.",
     ),
   distro: optional(80),

@@ -1,9 +1,8 @@
 import { steamAppId } from "@protonlog/catalog";
 import { parseReportFilters } from "@protonlog/contracts";
-import { catalogGames, communityRatingStats, gameGenres, gameStats, games, importRuns, reports } from "@protonlog/d1";
-import { storedValue } from "@protonlog/d1/sqlite";
+import { catalogGames, communityRatingStats, gameGenres, gameStats, games, reports } from "@protonlog/d1";
 import { fetchGameMetadata, fetchSteamMostPlayed, searchSteam } from "@protonlog/steam";
-import { and, count, desc, eq, gt, inArray, isNull, max, ne, or, sum } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNull, max, ne, or, sum } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { App } from "../env";
@@ -114,20 +113,6 @@ catalogRoutes.get("/api/stats", async (c) => {
   });
 });
 catalogRoutes.get("/api/coverage", async (c) => c.json(await catalogCoverage(c.env.DB, c.req.query("communityOnly") === "1")));
-catalogRoutes.get("/api/imports", async (c) =>
-  c.json(
-    await drizzle(c.env.DB)
-      .select({
-        version: importRuns.version,
-        finished_at: storedValue<number | null>(importRuns.finishedAt),
-        added: importRuns.added,
-      })
-      .from(importRuns)
-      .where(eq(importRuns.status, "ok"))
-      .orderBy(desc(importRuns.finishedAt))
-      .limit(12),
-  ),
-);
 catalogRoutes.get("/api/steam/search", async (c) => {
   try {
     return c.json(await searchSteam((c.req.query("q") ?? "").slice(0, 100)));
