@@ -71,7 +71,7 @@ export function steamAppId(value: unknown): number | undefined {
 }
 
 export function steamStoreUrl(appId: number) {
-  return "https://store.steampowered.com/app/" + appId + "/";
+  return `https://store.steampowered.com/app/${appId}/`;
 }
 
 export const formatDate = (value: Date | string) =>
