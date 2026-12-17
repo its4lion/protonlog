@@ -18,7 +18,25 @@ export function AppHeader({ pathname }: { pathname?: string }) {
 		window.addEventListener("storage", syncTheme);
 		return () => window.removeEventListener("storage", syncTheme);
 	}, []);
-	const activeItem = navLinks.find((item) => item.url === pathname) ?? (pathname === "/moderation/history" ? { title: "Moderation history" } : pathname?.startsWith("/moderation/accounts/") ? { title: "Moderation profile" } : pathname?.startsWith("/admin/") ? { title: "Accounts" } : pathname === "/settings" || pathname === "/profile" ? { title: "Settings" } : pathname?.startsWith("/contributors/") ? { title: "Profile" } : undefined);
+	const activeItem =
+		pathname === "/activity"
+			? { title: "Report activity" }
+			: /^\/reports\/[^/]+\/edit$/.test(pathname ?? "")
+				? { title: "Edit report" }
+				: navLinks.find((item) => item.url === pathname) ??
+					(pathname === "/moderation/history"
+						? { title: "Moderation history" }
+						: pathname?.startsWith("/moderation/accounts/")
+							? { title: "Moderation profile" }
+							: pathname?.startsWith("/admin/")
+								? { title: "Accounts" }
+								: pathname === "/settings"
+									? { title: "Settings" }
+									: pathname === "/profile"
+										? { title: "Profile" }
+										: pathname?.startsWith("/contributors/")
+											? { title: "Profile" }
+											: undefined);
 	return (
 		<header
 			className={cn(

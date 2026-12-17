@@ -144,16 +144,9 @@ accountRoutes.get("/api/contributors/:id", async (c) => {
   // published reports.
   const isSelf = (await viewer(c))?.steam_id === id;
   const page = Math.min(10_000, Math.max(1, Math.floor(Number(c.req.query("page")) || 1)));
-  const [published, stats] = await Promise.all([db
+  const [visibleReports, stats] = await Promise.all([db
     .select({
-      id: reports.id,
-      short_id: reports.shortId,
-      app_id: reports.appId,
-      platform: reports.platform,
-      runner: reports.runner,
-      source: reports.source,
-      outcome: reports.outcome,
-      tested_at: reportFields.tested_at,
+      ...reportFields,
       title: games.title,
     })
     .from(reports)
@@ -178,7 +171,7 @@ accountRoutes.get("/api/contributors/:id", async (c) => {
       "ProtonLog contributor",
     avatar: contributor.image ?? null,
     stats: stats ?? { published_reports: 0, games_tested: 0, latest_report: null },
-    reports: published.slice(0, 25),
-    hasNext: published.length > 25,
+    reports: visibleReports.slice(0, 25),
+    hasNext: visibleReports.length > 25,
   });
 });

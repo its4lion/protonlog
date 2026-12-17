@@ -32,6 +32,3 @@ export const actionRowClassName = "flex flex-wrap items-center gap-[11px]";
 export const dialogActionsClassName = "flex flex-wrap items-center justify-end gap-2";
 
 export const textLinkClassName = "text-primary underline-offset-4 hover:text-foreground hover:underline";
-
-export const activityListClassName =
-  "my-3 grid gap-2 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:justify-between [&>li]:gap-x-3 [&>li]:gap-y-1.5 [&>li]:rounded-lg [&>li]:border [&>li]:border-border [&>li]:bg-card [&>li]:px-3.5 [&>li]:py-3 [&>li]:[overflow-wrap:anywhere] [&_p]:text-sm [&_p]:text-muted-foreground [&_time]:text-sm [&_time]:text-muted-foreground [&_a:hover]:text-primary";
