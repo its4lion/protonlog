@@ -39,7 +39,7 @@ Open [localhost:5173](http://localhost:5173). A fresh local database starts with
 
 To test Steam sign-in, create `apps/worker/.dev.vars` from the [example](apps/worker/.dev.vars.example) and set `BETTER_AUTH_SECRET` to a random value of at least 32 characters before starting the app.
 
-In production, set `APP_ORIGIN` to the canonical HTTPS origin and disable alternate Worker hostnames (`workers.dev`, preview URLs). Auth and non-GET API requests fail closed when it is missing.
+In production the Worker is served at `https://protonlog.its4lion.dev`: `wrangler.jsonc` sets `APP_ORIGIN` to that canonical origin, binds the custom domain route, and disables alternate Worker hostnames (`workers.dev`, preview URLs). Auth and non-GET API requests fail closed when `APP_ORIGIN` is missing.
 
 ### Local API
 
