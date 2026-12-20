@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@protonlog/ui/components/dialog";
 import { Textarea } from "@protonlog/ui/components/textarea";
+import { toast } from "@protonlog/ui/components/toast";
 import {
   actionLinkClassName,
   dialogActionsClassName,
@@ -19,7 +20,7 @@ import {
 } from "./app-styles";
 import { Select } from "../features/catalog/catalog";
 import { date, mutate, permalink, type Report, type Session, signIn } from "../lib/api";
-import { PendingButton, SuccessAlert } from "./widgets";
+import { PendingButton } from "./widgets";
 
 export function FlagReportDialog({
   report,
@@ -35,23 +36,25 @@ export function FlagReportDialog({
   onSent?: () => void;
 }) {
   const detailsId = useId();
-  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
+    setError("");
     const input = Object.fromEntries(new FormData(event.currentTarget));
     if (!input.reason) {
-      setStatus("Choose a reason.");
+      setError("Choose a reason.");
       setPending(false);
       return;
     }
     try {
       await mutate(`/api/reports/${report.id}/flag`, input);
-      setStatus("sent");
       onSent?.();
-    } catch (error) {
-      setStatus((error as Error).message);
+      onOpenChange(false);
+      toast.add({ title: "Report flagged for review", type: "success" });
+    } catch (cause) {
+      setError((cause as Error).message);
     } finally {
       setPending(false);
     }
@@ -62,7 +65,7 @@ export function FlagReportDialog({
       open={open}
       onOpenChange={(next) => {
         onOpenChange(next);
-        if (!next) setStatus("");
+        if (!next) setError("");
       }}
     >
       <DialogContent className="max-h-[min(34rem,calc(100dvh-2rem))] overflow-auto border-input bg-card">
@@ -72,12 +75,7 @@ export function FlagReportDialog({
             Report from {date(report.tested_at)}. Your flag goes to ProtonLog moderators.
           </DialogDescription>
         </DialogHeader>
-        {status === "sent" ? (
-          <div className="grid gap-[13px]">
-            <SuccessAlert>Report flagged for review.</SuccessAlert>
-            <div className={dialogActionsClassName}>{close("Done")}</div>
-          </div>
-        ) : !user ? (
+        {!user ? (
           <div className={dialogActionsClassName}>
             {close("Cancel")}
             <a className={filledActionLinkClassName} href={signIn(permalink(report.app_id, report.short_id, true))}>
@@ -103,7 +101,7 @@ export function FlagReportDialog({
               <span>Details (optional)</span>
               <Textarea id={detailsId} className={textareaClassName} name="detail" maxLength={400} rows={4} />
             </label>
-            {status && <Alert variant="destructive">{status}</Alert>}
+            {error && <Alert variant="destructive">{error}</Alert>}
             <div className={dialogActionsClassName}>
               {close("Cancel")}
               <PendingButton className={primaryButtonClassName} type="submit" loading={pending}>

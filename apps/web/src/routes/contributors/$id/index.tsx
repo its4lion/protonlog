@@ -4,11 +4,11 @@ import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { PageShell } from "../../../components/page-shell";
 import { ReportActions } from "../../../components/report-actions";
-import { SuccessAlert } from "../../../components/widgets";
 import { Pagination } from "../../../features/catalog/catalog";
 import { ReportCard } from "../../../features/game/game";
 import { date, Loading, type Report, type Session, useResource, useSearchParams } from "../../../lib/api";
 import { usePageMeta } from "../../../lib/seo";
+import { useSession } from "../../../lib/session";
 
 export const Route = createFileRoute("/contributors/$id/")({ component: Contributor });
 
@@ -110,7 +110,7 @@ function Contributor() {
   const navigate = useNavigate();
   const [refresh, setRefresh] = useState(0);
   const result = useResource<ContributorData>(`/api/contributors/${id}?${query}`, refresh, true);
-  const session = useResource<Session | null>("/api/session");
+  const session = useSession();
   const profile = result.data;
   usePageMeta({
     title: profile ? `${profile.display_name} — ProtonLog contributor` : "Profile",
@@ -165,11 +165,6 @@ function Contributor() {
             </div>
             <ProfileStats stats={profile.stats} />
           </header>
-          {profile.is_self && query.get("status") === "report-saved" && (
-            <div className="border-b border-border px-4 py-3 md:px-6">
-              <SuccessAlert>Your report was saved.</SuccessAlert>
-            </div>
-          )}
           {reportSection}
         </div>
       ) : (

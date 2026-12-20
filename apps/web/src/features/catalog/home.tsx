@@ -41,8 +41,8 @@ const sectionClass = "@container -mx-4 min-w-0 border-b border-border md:-mx-6";
 const sectionHeaderClass = "flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3 md:px-6";
 const sectionLinkClass = "inline-flex min-h-8 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-function GameSection({ id, title, href, link, games, error, empty, description, external = false, rows = false }: {
-  id: string; title: string; href: string; link: string; games?: Game[]; error?: Error;
+function GameSection({ id, title, href, link, games, empty, description, external = false, rows = false }: {
+  id: string; title: string; href: string; link: string; games?: Game[];
   empty: string; description?: string; external?: boolean; rows?: boolean;
 }) {
   const label = <>{link}{external ? <ArrowUpRight size={15} aria-hidden="true" /> : <ArrowRight size={15} aria-hidden="true" />}</>;
@@ -59,7 +59,7 @@ function GameSection({ id, title, href, link, games, error, empty, description, 
       <div className="px-4 py-4 md:px-6">
         {games?.length ? <GameGrid games={games} {...(rows ? { variant: "rows" as const } : { libraryView: "grid" as const })} />
           : games ? <EmptyState title={empty} description="Games will appear here when available." />
-          : <Loading variant={rows ? undefined : "catalog"} error={error} />}
+          : <Loading variant={rows ? undefined : "catalog"} />}
       </div>
     </section>
   );
@@ -73,31 +73,42 @@ export function Home() {
   });
   const navigate = useNavigate();
   const [featuredRoll] = useState(() => Math.random());
-  const popular = useResource<{ items: Game[] }>("/api/catalog");
-  const steamPopular = useResource<{ items: Game[] }>("/api/steam/most-played");
-  const recent = useResource<{ items: Game[] }>("/api/catalog?sort=recent");
-  const outOfBox = useResource<{ items: Game[] }>("/api/catalog?tier=platinum");
-  const stats = useResource<{ games: number; reports: number }>("/api/stats");
-  const featured = popular.data?.items[Math.floor(featuredRoll * popular.data.items.length)];
-  const recentlyTested = recent.data?.items.filter((game) => (game.reportCount ?? 0) > 0).slice(0, 4);
+  const home = useResource<{
+    popular: Game[];
+    recent: Game[];
+    outOfBox: Game[];
+    stats: { games: number; reports: number };
+    mostPlayed: Game[];
+  }>("/api/home");
+  const data = home.data;
+  const featured = data?.popular[Math.floor(featuredRoll * data.popular.length)];
+  const recentlyTested = data?.recent.filter((game) => (game.reportCount ?? 0) > 0).slice(0, 4);
 
   return (
     <main className="@container mx-auto w-full min-w-0 max-w-5xl flex-1" id="main">
       <HomeHero featured={featured} onSearch={(q) => void navigate({ to: "/explore", search: q ? { q } : {} })} />
 
-      <GameSection id="steam-most-played" title="Most played on Steam" description="Steam chart · all platforms" href="https://store.steampowered.com/charts/mostplayed" link="Steam charts" games={steamPopular.data?.items} error={steamPopular.error} empty="No Steam chart games are available right now" external />
-      <GameSection id="home-popular" title="Most reported" href="/explore" link="Explore all games" games={popular.data?.items.slice(0, 8)} error={popular.error} empty="No games yet" />
-      <GameSection id="home-out-of-box" title="Works out of the box" href="/explore?tier=platinum" link="Browse Platinum games" games={outOfBox.data?.items.slice(0, 4)} error={outOfBox.error} empty="No Platinum games yet" />
-      <GameSection id="home-recent" title="Recently tested" href="/explore?sort=recent" link="Browse recent tests" games={recentlyTested} error={recent.error} empty="No recent tests" rows />
-      {stats.data && (
-        <section aria-label="Catalog statistics" className="-mx-4 grid grid-cols-2 border-b border-border md:-mx-6">
-          <NavLink href="/activity" className="grid gap-1 border-r border-border px-4 py-5 text-sm text-muted-foreground hover:bg-card hover:text-foreground md:px-6">
-            <strong className="text-xl font-semibold tabular-nums text-foreground">{stats.data.reports.toLocaleString()}</strong>Compatibility reports
-          </NavLink>
-          <NavLink href="/dashboard" className="grid gap-1 px-4 py-5 text-sm text-muted-foreground hover:bg-card hover:text-foreground md:px-6">
-            <strong className="text-xl font-semibold tabular-nums text-foreground">{stats.data.games.toLocaleString()}</strong>Games with reports
-          </NavLink>
-        </section>
+      {home.error && !data ? (
+        <div className="px-4 py-6 md:px-6">
+          <Loading error={home.error} />
+        </div>
+      ) : (
+        <>
+          <GameSection id="steam-most-played" title="Most played on Steam" description="Steam chart · all platforms" href="https://store.steampowered.com/charts/mostplayed" link="Steam charts" games={data?.mostPlayed} empty="No Steam chart games are available right now" external />
+          <GameSection id="home-popular" title="Most reported" href="/explore" link="Explore all games" games={data?.popular.slice(0, 8)} empty="No games yet" />
+          <GameSection id="home-out-of-box" title="Works out of the box" href="/explore?tier=platinum" link="Browse Platinum games" games={data?.outOfBox.slice(0, 4)} empty="No Platinum games yet" />
+          <GameSection id="home-recent" title="Recently tested" href="/explore?sort=recent" link="Browse recent tests" games={recentlyTested} empty="No recent tests" rows />
+          {data?.stats && (
+            <section aria-label="Catalog statistics" className="-mx-4 grid grid-cols-2 border-b border-border md:-mx-6">
+              <NavLink href="/activity" className="grid gap-1 border-r border-border px-4 py-5 text-sm text-muted-foreground hover:bg-card hover:text-foreground md:px-6">
+                <strong className="text-xl font-semibold tabular-nums text-foreground">{data.stats.reports.toLocaleString()}</strong>Compatibility reports
+              </NavLink>
+              <NavLink href="/dashboard" className="grid gap-1 px-4 py-5 text-sm text-muted-foreground hover:bg-card hover:text-foreground md:px-6">
+                <strong className="text-xl font-semibold tabular-nums text-foreground">{data.stats.games.toLocaleString()}</strong>Games with reports
+              </NavLink>
+            </section>
+          )}
+        </>
       )}
     </main>
   );

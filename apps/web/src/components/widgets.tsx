@@ -1,4 +1,3 @@
-import { Alert } from "@protonlog/ui/components/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@protonlog/ui/components/avatar";
 import { Button } from "@protonlog/ui/components/button";
 import {
@@ -24,14 +23,6 @@ export function PendingButton({
       {loading && <Spinner aria-hidden="true" className="motion-reduce:animate-none" />}
       {children}
     </Button>
-  );
-}
-
-export function SuccessAlert({ children }: { children: ReactNode }) {
-  return (
-    <Alert className="border-emerald-500/30 text-emerald-700 dark:text-emerald-300" role="status">
-      {children}
-    </Alert>
   );
 }
 

@@ -62,9 +62,13 @@ app.use("/api/*", async (c, next) => {
   }
   const personalCatalog =
     c.req.method === "GET" &&
-    (/^\/api\/games\/\d+(?:\/(?:reports|steam))?$/.test(path) ||
+    (/^\/api\/games\/\d+(?:\/reports)?$/.test(path) ||
       [
         "/api/catalog",
+        "/api/explore",
+        "/api/home",
+        "/api/dashboard",
+        "/api/search",
         "/api/library",
         "/api/stats",
         "/api/coverage",
@@ -74,9 +78,12 @@ app.use("/api/*", async (c, next) => {
   const hasSession = personalCatalog && Boolean(c.req.header("cookie")?.includes(`${authCookiePrefix}.`));
   if (hasSession) {
     const user = await viewer(c);
-    if (user && !user.include_protondb) {
-      url.searchParams.set("communityOnly", "1");
-      c.req.raw = new Request(url, c.req.raw);
+    if (user) {
+      c.set("viewer", user);
+      if (!user.include_protondb) {
+        url.searchParams.set("communityOnly", "1");
+        c.req.raw = new Request(url, c.req.raw);
+      }
     }
   }
   const eligible = !hasSession && c.req.method === "GET" && cacheable(url);

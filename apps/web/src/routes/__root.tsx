@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AppShell } from "../components/app-shell";
 import { ErrorPage } from "../components/error-page";
 import { type Session, useResource } from "../lib/api";
+import { SessionContext } from "../lib/session";
 
 function Layout() {
   const [profileVersion, setProfileVersion] = useState(0);
@@ -19,18 +20,20 @@ function Layout() {
     document.documentElement.toggleAttribute("data-reduced-effects", Boolean(user.data?.reduced_effects));
   }, [user.data?.reduced_effects]);
   return (
-    <TooltipProvider>
-      <a
-        className="absolute left-4 top-[-5rem] z-[60] rounded-md bg-primary px-4 py-2.5 text-primary-foreground focus:top-4"
-        href="#main"
-      >
-        Skip to content
-      </a>
-      <AppShell pathname={pathname} user={user.data ?? null}>
-        <Outlet />
-      </AppShell>
-      <Toaster />
-    </TooltipProvider>
+    <SessionContext.Provider value={user}>
+      <TooltipProvider>
+        <a
+          className="absolute left-4 top-[-5rem] z-[60] rounded-md bg-primary px-4 py-2.5 text-primary-foreground focus:top-4"
+          href="#main"
+        >
+          Skip to content
+        </a>
+        <AppShell pathname={pathname} user={user.data ?? null}>
+          <Outlet />
+        </AppShell>
+        <Toaster />
+      </TooltipProvider>
+    </SessionContext.Provider>
   );
 }
 

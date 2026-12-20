@@ -28,8 +28,9 @@ import { Tabs, TabsList, TabsTrigger } from "@protonlog/ui/components/tabs";
 import { toast } from "@protonlog/ui/components/toast";
 import { PageShell } from "../../components/page-shell";
 import { usePageMeta } from "../../lib/seo";
+import { useSession } from "../../lib/session";
 import { PendingButton } from "../../components/widgets";
-import { date, Loading, mutate, NavLink, permalink, type Report, type Session, useResource, useSearchParams } from "../../lib/api";
+import { date, Loading, mutate, NavLink, permalink, type Report, useResource, useSearchParams } from "../../lib/api";
 import { Pagination } from "../catalog/catalog";
 import { ReportCard } from "../game/game";
 
@@ -106,7 +107,7 @@ export function Moderation() {
   const apiQuery = new URLSearchParams(query);
   const resource = useResource<Queue>(`/api/moderation?${apiQuery}`, refresh, true);
   const queue = resource.data;
-  const session = useResource<Session | null>("/api/session");
+  const session = useSession();
   const contributor = useResource<ContributorContext>(selected?.author_steam_id ? `/api/moderation/accounts/${encodeURIComponent(selected.author_steam_id)}` : null);
   async function decide(report: QueueReport, decision: Decision) {
     setPendingId(report.id);

@@ -72,6 +72,7 @@ import { ReportCard } from "../game/game";
 import { SearchBox, Select } from "../catalog/catalog";
 import { parseJsonObject } from "../../lib/utils";
 import { usePageMeta } from "../../lib/seo";
+import { useSession, type SessionState } from "../../lib/session";
 import {
   clearReportDraft,
   multiplayerObservation,
@@ -320,6 +321,7 @@ function TextField({
 }
 export function ContributePage({ editId }: { editId?: string }) {
   const query = useSearchParams();
+  const session = useSession();
   const currentPath = useRouterState({ select: (state) => state.location.pathname + state.location.searchStr });
   const editing = Boolean(editId);
   usePageMeta(
@@ -337,10 +339,20 @@ export function ContributePage({ editId }: { editId?: string }) {
   const saved = useResource<Report>(editId ? `/api/reports/${encodeURIComponent(editId)}/mine` : null);
   const appId = editing ? (saved.data ? String(saved.data.app_id) : "") : (query.get("appId") ?? "");
   const validId = /^\d+$/.test(appId);
-  const profile = useResource<Profile>("/api/profile");
-  const game = useResource<{ game: Game }>(validId ? `/api/games/${appId}` : null);
+  const game = useResource<{ game: Game }>(validId ? `/api/games/${appId}?lite=1` : null);
+  const profile: Profile | undefined = session.data
+    ? {
+        user: {
+          steam_id: session.data.steam_id,
+          display_name: session.data.display_name,
+          avatar: session.data.avatar,
+          reports_muted: session.data.reports_muted ?? 0,
+        },
+        devices: session.data.devices ?? [],
+      }
+    : undefined;
   const title = editing ? "Edit report" : "Submit a report";
-  if (profile.data?.user.reports_muted)
+  if (profile?.user.reports_muted)
     return (
       <PageShell width="narrow">
         <h1 className="text-xl font-semibold">{title}</h1>
@@ -349,11 +361,10 @@ export function ContributePage({ editId }: { editId?: string }) {
     );
   if (!editing && !validId)
     return (
-      <ContributeStart key={profile.data?.user.steam_id ?? "guest"} profile={profile.data} error={profile.error} />
+      <ContributeStart key={session.data?.steam_id ?? "guest"} session={session} />
     );
-  const signedOut = [profile.error, saved.error].some(
-    (error) => error instanceof RequestError && error.status === 401,
-  );
+  const signedOut =
+    session.data === null || (saved.error instanceof RequestError && saved.error.status === 401);
   if (signedOut)
     return (
       <PageShell width="narrow">
@@ -396,25 +407,26 @@ export function ContributePage({ editId }: { editId?: string }) {
         </Button>
       </PageShell>
     );
-  if (!profile.data || !game.data || (editing && !editReport))
+  if (!profile || !game.data || (editing && !editReport))
     return (
       <PageShell width="narrow">
-        <Loading error={profile.error ?? saved.error ?? game.error} />
+        <Loading error={session.error ?? saved.error ?? game.error} />
       </PageShell>
     );
   return (
     <Questionnaire
-      key={editReport ? `edit:${editReport.id}` : `${profile.data.user.steam_id}:${appId}`}
+      key={editReport ? `edit:${editReport.id}` : `${profile.user.steam_id}:${appId}`}
       game={game.data.game}
-      profile={profile.data}
+      profile={profile}
       editReport={editReport}
     />
   );
 }
 
 function DraftRow({ draft }: { draft: SavedDraft }) {
-  const game = useResource<{ game: Game }>(`/api/games/${draft.appId}`);
-  const title = game.data?.game.title ?? `Steam app ${draft.appId}`;
+  const game = useResource<{ game: Game }>(draft.title ? null : `/api/games/${draft.appId}?lite=1`);
+  const title = draft.title ?? game.data?.game.title ?? `Steam app ${draft.appId}`;
+  const imageUrl = draft.imageUrl ?? (draft.title ? undefined : game.data?.game.image_url);
   return (
     <li>
       <NavLink
@@ -425,7 +437,7 @@ function DraftRow({ draft }: { draft: SavedDraft }) {
           className="relative aspect-[460/215] w-24 shrink-0 overflow-hidden bg-muted @sm:w-32"
           aria-hidden="true"
         >
-          <GameArtwork game={{ app_id: Number(draft.appId), image_url: game.data?.game.image_url }} />
+          <GameArtwork game={{ app_id: Number(draft.appId), image_url: imageUrl }} />
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold group-hover:underline">{title}</p>
@@ -440,17 +452,19 @@ function DraftRow({ draft }: { draft: SavedDraft }) {
   );
 }
 
-function ContributeStart({ profile, error }: { profile?: Profile; error?: Error }) {
+function ContributeStart({ session }: { session: SessionState }) {
   const navigate = useNavigate();
+  const profile = session.data;
+  const error = session.error;
   const [drafts] = useState(() => {
     if (!profile) return [];
     try {
-      return readSavedDrafts(localStorage, profile.user.steam_id, steps.length);
+      return readSavedDrafts(localStorage, profile.steam_id, steps.length);
     } catch {
       return [];
     }
   });
-  const signedOut = error instanceof RequestError && error.status === 401;
+  const signedOut = profile === null;
   return (
     <PageShell className="py-0 sm:py-0">
       <div className="-mx-4 -mt-4 md:-mx-6 md:-mt-6">
@@ -674,12 +688,20 @@ function Questionnaire({
   useEffect(() => {
     if (!started || submitted || originalReport) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ version: reportDraftVersion, draft }));
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          version: reportDraftVersion,
+          draft,
+          title: game.title,
+          imageUrl: game.image_url ?? null,
+        }),
+      );
       setStorageStatus("saved");
     } catch {
       setStorageStatus("unavailable");
     }
-  }, [draft, storageKey, started, submitted, originalReport]);
+  }, [draft, game.image_url, game.title, originalReport, started, storageKey, submitted]);
   function updateCheck(key: ReportCheck, value: Answer) {
     patch({ checks: { ...draft.checks, [key]: value } });
   }
@@ -844,7 +866,6 @@ function Questionnaire({
         void navigate({
           to: "/contributors/$id",
           params: { id: profile.user.steam_id },
-          search: { status: "report-saved" },
           hash: "reports",
           replace: true,
         });
@@ -1104,6 +1125,7 @@ function Questionnaire({
                         setDevices(nextDevices);
                         const added = nextDevices.find((item) => !ids.has(item.id));
                         if (added) patch({ deviceId: added.id });
+                        window.dispatchEvent(new Event("protonlog:profile-updated"));
                       }}
                     />
                   </div>

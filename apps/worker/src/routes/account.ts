@@ -2,13 +2,12 @@ import { deviceInput, isRecordId } from "@protonlog/contracts";
 import { devices, games, reports, user as users } from "@protonlog/d1";
 import { insertValue } from "@protonlog/d1/sqlite";
 import { fetchSteamLibrary, fetchSteamWishlist } from "@protonlog/steam";
-import { and, count, countDistinct, desc, eq, lt, ne, sql } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { App } from "../env";
 import { body } from "../lib/request";
 import { catalog, isPublicReport, reportFields } from "../services/catalog";
-import { ownedReportFields } from "../services/report-fields";
 import { viewer } from "../services/session";
 
 export const accountRoutes = new Hono<App>();
@@ -16,40 +15,24 @@ export const accountRoutes = new Hono<App>();
 accountRoutes.get("/api/profile", async (c) => {
   const user = await viewer(c, true);
   if (!user) return c.json({ error: "Sign in with Steam." }, 401);
-  const page = Math.min(10_000, Math.max(1, Math.floor(Number(c.req.query("page")) || 1)));
   const db = drizzle(c.env.DB);
-  const [savedDevices, savedReports] = await Promise.all([
-    db
-      .select({
-        id: devices.id,
-        user_id: devices.userId,
-        name: devices.name,
-        platform: devices.platform,
-        distro: devices.distro,
-        kernel: devices.kernel,
-        gpuDriver: devices.gpuDriver,
-        cpu: devices.cpu,
-        gpu: devices.gpu,
-        ram: devices.ram,
-      })
-      .from(devices)
-      .where(eq(devices.userId, user.id))
-      .orderBy(devices.name),
-    db
-      .select({ ...ownedReportFields, title: games.title })
-      .from(reports)
-      .innerJoin(games, eq(games.appId, reports.appId))
-      .where(and(eq(reports.authorId, user.id), ne(reports.visibility, "author-deleted")))
-      .orderBy(desc(reports.createdAt))
-      .limit(26)
-      .offset((page - 1) * 25),
-  ]);
-  return c.json({
-    user,
-    devices: savedDevices,
-    reports: savedReports.slice(0, 25),
-    hasNext: savedReports.length > 25,
-  });
+  const savedDevices = await db
+    .select({
+      id: devices.id,
+      user_id: devices.userId,
+      name: devices.name,
+      platform: devices.platform,
+      distro: devices.distro,
+      kernel: devices.kernel,
+      gpuDriver: devices.gpuDriver,
+      cpu: devices.cpu,
+      gpu: devices.gpu,
+      ram: devices.ram,
+    })
+    .from(devices)
+    .where(eq(devices.userId, user.id))
+    .orderBy(devices.name);
+  return c.json({ user, devices: savedDevices });
 });
 accountRoutes.post("/api/devices", async (c) => {
   const user = await viewer(c, true);

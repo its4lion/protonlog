@@ -2,8 +2,9 @@ import { Alert } from "@protonlog/ui/components/alert";
 import { createFileRoute, Navigate, useRouterState } from "@tanstack/react-router";
 import { filledActionLinkClassName } from "../../components/app-styles";
 import { PageShell } from "../../components/page-shell";
-import { Loading, type Session, signIn, useResource, useSearchParams } from "../../lib/api";
+import { Loading, signIn, useSearchParams } from "../../lib/api";
 import { usePageMeta } from "../../lib/seo";
+import { useSession } from "../../lib/session";
 
 export const Route = createFileRoute("/profile/")({ component: ProfileRedirect });
 
@@ -15,7 +16,7 @@ function ProfileRedirect() {
   });
   const query = useSearchParams();
   const hash = useRouterState({ select: (state) => state.location.hash });
-  const session = useResource<Session | null>("/api/session");
+  const session = useSession();
   if (session.data)
     return (
       <Navigate
