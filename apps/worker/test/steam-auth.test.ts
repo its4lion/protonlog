@@ -27,7 +27,7 @@ test("Steam creates and reuses a user through the D1 adapter", async () => {
       throw new Error(`Unexpected fetch: ${input}`);
     }) as typeof fetch;
     async function login(nonce: string) {
-      const start = await auth!.handler(new Request("http://localhost/api/auth/steam/login", { method: "POST", headers: { "content-type": "application/json", origin: "http://localhost" }, body: JSON.stringify({ callbackURL: "/profile", errorCallbackURL: "/about?status=signin-failed" }) }));
+      const start = await auth!.handler(new Request("http://localhost/api/auth/steam/login", { method: "POST", headers: { "content-type": "application/json", origin: "http://localhost" }, body: JSON.stringify({ callbackURL: "/profile", errorCallbackURL: "/profile?status=signin-failed" }) }));
       expect(start.status).toBe(200);
       const returnTo = new URL((await start.json() as { url: string }).url).searchParams.get("openid.return_to")!;
       const callback = new URL(returnTo);

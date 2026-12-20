@@ -48,6 +48,18 @@ afterAll(async () => {
   else Reflect.deleteProperty(globalThis, "caches");
 });
 
+test("auth failures return to profile and state cookie matches server expiry", async () => {
+  const expired = await request("/api/auth/error?error=state_mismatch");
+  expect(expired.status).toBe(302);
+  expect(expired.headers.get("location")).toBe("/profile?status=signin-expired");
+  const failed = await request("/api/auth/error?error=STEAM_VERIFICATION_FAILED");
+  expect(failed.headers.get("location")).toBe("/profile?status=signin-failed");
+  const login = await request("/api/steam/login?next=/settings");
+  expect(login.status).toBe(307);
+  const stateCookie = login.headers.getSetCookie().find((cookie) => cookie.includes("protonlog-edge.state"));
+  expect(stateCookie).toContain("Max-Age=600");
+});
+
 test("Better Auth saves validated preferences for the signed-in account", async () => {
   const defaults = await (await request("/api/session")).json() as { include_protondb: number };
   expect(defaults.include_protondb).toBe(1);
