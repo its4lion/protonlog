@@ -339,10 +339,20 @@ export function ContributePage({ editId }: { editId?: string }) {
   const saved = useResource<Report>(editId ? `/api/reports/${encodeURIComponent(editId)}/mine` : null);
   const appId = editing ? (saved.data ? String(saved.data.app_id) : "") : (query.get("appId") ?? "");
   const validId = /^\d+$/.test(appId);
-  const profile = useResource<Profile>(editing || validId ? "/api/profile" : null);
   const game = useResource<{ game: Game }>(validId ? `/api/games/${appId}?lite=1` : null);
+  const profile: Profile | undefined = session.data
+    ? {
+        user: {
+          steam_id: session.data.steam_id,
+          display_name: session.data.display_name,
+          avatar: session.data.avatar,
+          reports_muted: session.data.reports_muted ?? 0,
+        },
+        devices: session.data.devices ?? [],
+      }
+    : undefined;
   const title = editing ? "Edit report" : "Submit a report";
-  if (profile.data ? profile.data.user.reports_muted : session.data?.reports_muted)
+  if (profile?.user.reports_muted)
     return (
       <PageShell width="narrow">
         <h1 className="text-xl font-semibold">{title}</h1>
@@ -353,9 +363,8 @@ export function ContributePage({ editId }: { editId?: string }) {
     return (
       <ContributeStart key={session.data?.steam_id ?? "guest"} session={session} />
     );
-  const signedOut = [profile.error, saved.error].some(
-    (error) => error instanceof RequestError && error.status === 401,
-  );
+  const signedOut =
+    session.data === null || (saved.error instanceof RequestError && saved.error.status === 401);
   if (signedOut)
     return (
       <PageShell width="narrow">
@@ -398,17 +407,17 @@ export function ContributePage({ editId }: { editId?: string }) {
         </Button>
       </PageShell>
     );
-  if (!profile.data || !game.data || (editing && !editReport))
+  if (!profile || !game.data || (editing && !editReport))
     return (
       <PageShell width="narrow">
-        <Loading error={profile.error ?? saved.error ?? game.error} />
+        <Loading error={session.error ?? saved.error ?? game.error} />
       </PageShell>
     );
   return (
     <Questionnaire
-      key={editReport ? `edit:${editReport.id}` : `${profile.data.user.steam_id}:${appId}`}
+      key={editReport ? `edit:${editReport.id}` : `${profile.user.steam_id}:${appId}`}
       game={game.data.game}
-      profile={profile.data}
+      profile={profile}
       editReport={editReport}
     />
   );
@@ -1116,6 +1125,7 @@ function Questionnaire({
                         setDevices(nextDevices);
                         const added = nextDevices.find((item) => !ids.has(item.id));
                         if (added) patch({ deviceId: added.id });
+                        window.dispatchEvent(new Event("protonlog:profile-updated"));
                       }}
                     />
                   </div>

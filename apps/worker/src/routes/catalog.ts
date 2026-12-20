@@ -48,6 +48,16 @@ async function genreNames(db: D1Database) {
   return rows.map(({ genre }) => genre);
 }
 
+function websiteReportQuery(query: Record<string, string>, preferredDevice?: string | null) {
+  const filters: Record<string, string> = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (key === "includeReports" || key === "lite") continue;
+    filters[key] = value;
+  }
+  if (!filters.device && preferredDevice && preferredDevice !== "all") filters.device = preferredDevice;
+  return filters;
+}
+
 catalogRoutes.get("/api/health", async (c) => {
   await drizzle(c.env.DB).select({ appId: games.appId }).from(games).limit(1);
   return c.json({ status: "ok" });
@@ -110,6 +120,7 @@ catalogRoutes.get("/api/games/:id", async (c) => {
   if (!id) return c.json({ error: "Invalid Steam App ID." }, 400);
   const communityOnly = c.req.query("communityOnly") === "1";
   const lite = c.req.query("lite") === "1";
+  const includeReports = c.req.query("includeReports") === "1";
   const origin = new URL(c.req.url).origin;
   const pendingMetadata = lite ? null : cachedGameMetadata(id, origin).catch(() => null);
   const stored = await game(c.env.DB, id, communityOnly);
@@ -119,6 +130,9 @@ catalogRoutes.get("/api/games/:id", async (c) => {
   if (!stored) {
     if (!details) return c.json({ error: "Game not found." }, 404);
     const tier = details.nativeLinux ? "native" : "unrated";
+    const reports = includeReports
+      ? await reportList(c.env.DB, id, websiteReportQuery(c.req.query(), c.get("viewer")?.preferred_device))
+      : null;
     return c.json({
       game: {
         app_id: details.appId,
@@ -130,6 +144,7 @@ catalogRoutes.get("/api/games/:id", async (c) => {
       },
       summary: null,
       steam: { ...details, tier },
+      ...(reports ? { reports } : {}),
     });
   }
 
@@ -189,7 +204,7 @@ catalogRoutes.get("/api/games/:id", async (c) => {
         requirements: [],
         tier: visibleTier,
       };
-  return c.json({
+  const response = {
     ...stored,
     game: {
       ...stored.game,
@@ -198,12 +213,15 @@ catalogRoutes.get("/api/games/:id", async (c) => {
       tier: visibleTier,
     },
     steam,
-  });
+  };
+  if (!includeReports) return c.json(response);
+  const reports = await reportList(c.env.DB, id, websiteReportQuery(c.req.query(), c.get("viewer")?.preferred_device));
+  return c.json({ ...response, reports });
 });
 catalogRoutes.get("/api/games/:id/reports", async (c) => {
   const id = steamAppId(c.req.param("id"));
   return id
-    ? c.json(await reportList(c.env.DB, id, c.req.query()))
+    ? c.json(await reportList(c.env.DB, id, websiteReportQuery(c.req.query(), c.get("viewer")?.preferred_device)))
     : c.json({ error: "Invalid Steam App ID." }, 400);
 });
 

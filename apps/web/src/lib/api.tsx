@@ -21,7 +21,54 @@ export function setCommunityReportsOnly(value: boolean) {
 export function useCommunityReportsOnly() {
   return useSyncExternalStore((listener) => { preferenceListeners.add(listener); return () => preferenceListeners.delete(listener); }, () => onlyCommunity, () => false);
 }
+const clientCache = new Map<string, { expires: number; data: unknown }>();
+const inFlight = new Map<string, Promise<unknown>>();
+const clientCacheTtl = 10_000;
+let clientCacheVersion = 0;
+
+function clearClientCache() {
+  clientCacheVersion += 1;
+  clientCache.clear();
+  inFlight.clear();
+}
+
+function cacheablePath(path: string) {
+  if (!path.startsWith("/api/")) return false;
+  if (path === "/api/session") return false;
+  if (path.startsWith("/api/admin") || path.startsWith("/api/moderation")) return false;
+  if (path.startsWith("/api/contributors/") || path === "/api/activity") return false;
+  if (path.includes("/reports") || path.includes("includeReports=1")) return false;
+  return true;
+}
+
 export async function api<T>(path: string, options?: RequestInit) {
+  const method = (options?.method ?? "GET").toUpperCase();
+  if (method !== "GET") clearClientCache();
+  if (method === "GET" && cacheablePath(path)) {
+    const useCache = options?.cache !== "no-store";
+    if (useCache) {
+      const cached = clientCache.get(path);
+      if (cached && cached.expires > Date.now()) return cached.data as T;
+      const pending = inFlight.get(path);
+      if (pending) return pending as T;
+    }
+    const version = clientCacheVersion;
+    const requestOptions: RequestInit = { ...options };
+    if (useCache) delete requestOptions.signal;
+    const request = (async () => {
+      const response = await fetch(path, requestOptions);
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new RequestError(data?.error ?? "The request could not be completed.", response.status);
+      if (path === "/api/session") setCommunityReportsOnly(data?.include_protondb === 0 || data?.include_protondb === false);
+      if (version === clientCacheVersion) clientCache.set(path, { expires: Date.now() + clientCacheTtl, data });
+      return data as T;
+    })();
+    if (useCache) {
+      inFlight.set(path, request);
+      void request.finally(() => { if (inFlight.get(path) === request) inFlight.delete(path); }).catch(() => {});
+    }
+    return request;
+  }
   const response = await fetch(path, options);
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new RequestError(data?.error ?? "The request could not be completed.", response.status);
@@ -41,7 +88,7 @@ export function useResource<T>(path: string | null, refresh = 0, keepPreviousDat
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
-    api<T>(path, { signal: controller.signal }).then(
+    api<T>(path, { signal: controller.signal, ...(refresh ? { cache: "no-store" } : {}) }).then(
       (data) => {
         if (!controller.signal.aborted) setState({ key, data });
       },
@@ -50,7 +97,7 @@ export function useResource<T>(path: string | null, refresh = 0, keepPreviousDat
       },
     );
     return () => controller.abort();
-  }, [key, path]);
+  }, [key, path, refresh]);
   const current = state?.key === key ? state : undefined;
   const isPending = path !== null && !current;
   return {
@@ -118,6 +165,17 @@ export function date(value: number | string) {
   return Number.isFinite(time.getTime()) ? dateFormat.format(time) : "Unknown date";
 }
 
+export type SessionDevice = {
+  id: string;
+  name: string;
+  platform: string;
+  distro?: string;
+  gpu?: string;
+  cpu?: string;
+  ram?: string;
+  kernel?: string;
+  gpuDriver?: string;
+};
 export type Session = {
   display_name: string | null;
   avatar: string | null;
@@ -127,6 +185,7 @@ export type Session = {
   reduced_effects: number;
   include_protondb: number;
   reports_muted?: number;
+  devices?: SessionDevice[];
 };
 export type Game = {
   app_id: number;

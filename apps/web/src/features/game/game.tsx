@@ -666,6 +666,12 @@ function HardwarePicker({
   );
 }
 
+type ReportPage = {
+  items: Report[];
+  counts: { outcome: keyof OutcomeCounts; total: number }[];
+  linked: Report | null;
+};
+
 export function GamePage() {
   const { id } = useParams({ strict: false }) as { id: string };
   const query = useSearchParams();
@@ -673,7 +679,21 @@ export function GamePage() {
   const navigate = useNavigate();
   const path = `/games/${id}`;
   const session = useSession();
-  const resource = useResource<{ game: Game; steam: SteamGameDetails | null }>(`/api/games/${id}`);
+  const stored = remembered();
+  const filters = new URLSearchParams(query);
+  filters.delete("card");
+  filters.delete("rating");
+  filters.delete("submit");
+  if (!filters.has("filters") && !filterNames.some((name) => filters.has(name)))
+    for (const [key, value] of stored) filters.set(key, value);
+  filters.delete("origin");
+  if (!filters.has("age")) filters.set("age", "365");
+  const reportsQuery = filters.toString();
+  const selected = filters.get("device") ?? session.data?.preferred_device ?? "all";
+  const [gameRequest, setGameRequest] = useState(() => ({ id, query: reportsQuery }));
+  if (gameRequest.id !== id) setGameRequest({ id, query: reportsQuery });
+  const gamePath = `/api/games/${id}?includeReports=1${gameRequest.query ? `&${gameRequest.query}` : ""}`;
+  const resource = useResource<{ game: Game; steam: SteamGameDetails | null; reports?: ReportPage }>(gamePath);
   usePageMeta({
     title: resource.data ? `${resource.data.game.title} — Linux & Steam Deck compatibility` : "Game compatibility",
     description: resource.data
@@ -686,24 +706,18 @@ export function GamePage() {
     setSummarySlot(document.getElementById("game-sidebar-summary"));
   }, []);
   const [steamDisclosure, setSteamDisclosure] = useState<{ id: string; open: boolean }>();
+  const [supersededReportsFor, setSupersededReportsFor] = useState<string | null>(null);
   const steamDetails = { data: resource.data?.steam ?? undefined, error: resource.error };
-  const stored = remembered();
-  const filters = new URLSearchParams(query);
-  filters.delete("card");
-  filters.delete("rating");
-  filters.delete("submit");
-  if (!filters.has("filters") && !filterNames.some((name) => filters.has(name)))
-    for (const [key, value] of stored) filters.set(key, value);
-  if (!filters.has("filters") && !filters.has("device") && session.data?.preferred_device)
-    filters.set("device", session.data.preferred_device);
-  filters.delete("origin");
-  if (!filters.has("age")) filters.set("age", "365");
-  const result = useResource<{
-    items: Report[];
-    counts: { outcome: keyof OutcomeCounts; total: number }[];
-    linked: Report | null;
-  }>(`/api/games/${id}/reports${filters.size ? `?${filters}` : ""}`);
-  const selected = filters.get("device") ?? "all";
+  const embeddedReports = supersededReportsFor !== id && gameRequest.query === reportsQuery;
+  const fetchedReports = useResource<ReportPage>(
+    embeddedReports ? null : `/api/games/${id}/reports${reportsQuery ? `?${reportsQuery}` : ""}`,
+  );
+  useEffect(() => {
+    if (!embeddedReports) setSupersededReportsFor(id);
+  }, [embeddedReports, id]);
+  const result = embeddedReports
+    ? { data: resource.data?.reports, error: resource.error, isPending: resource.isPending }
+    : fetchedReports;
   const reportId = query.get("report");
   const legacySubmit = query.get("submit") === "1";
   useEffect(() => {

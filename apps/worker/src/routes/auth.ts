@@ -1,4 +1,7 @@
 import { appOrigin, authFor } from "@protonlog/auth";
+import { devices } from "@protonlog/d1";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { App } from "../env";
 import { viewer } from "../services/session";
@@ -68,16 +71,31 @@ authRoutes.post("/api/auth/update-user", async (c) => {
 
 authRoutes.get("/api/session", async (c) => {
   const user = await viewer(c);
-  return c.json(
-    user && {
-      display_name: user.display_name,
-      avatar: user.avatar,
-      steam_id: user.steam_id,
-      role: user.role,
-      preferred_device: user.preferred_device,
-      reduced_effects: user.reduced_effects,
-      include_protondb: user.include_protondb,
-      reports_muted: user.reports_muted,
-    },
-  );
+  if (!user) return c.json(null);
+  const savedDevices = await drizzle(c.env.DB)
+    .select({
+      id: devices.id,
+      name: devices.name,
+      platform: devices.platform,
+      distro: devices.distro,
+      kernel: devices.kernel,
+      gpuDriver: devices.gpuDriver,
+      cpu: devices.cpu,
+      gpu: devices.gpu,
+      ram: devices.ram,
+    })
+    .from(devices)
+    .where(eq(devices.userId, user.id))
+    .orderBy(devices.name);
+  return c.json({
+    display_name: user.display_name,
+    avatar: user.avatar,
+    steam_id: user.steam_id,
+    role: user.role,
+    preferred_device: user.preferred_device,
+    reduced_effects: user.reduced_effects,
+    include_protondb: user.include_protondb,
+    reports_muted: user.reports_muted,
+    devices: savedDevices,
+  });
 });

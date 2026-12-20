@@ -11,4 +11,7 @@ export interface Env {
   CACHE_PURGE_TOKEN?: string;
 }
 
-export type App = { Bindings: Env };
+export type App = {
+  Bindings: Env;
+  Variables: { viewer?: { preferred_device: string | null } };
+};

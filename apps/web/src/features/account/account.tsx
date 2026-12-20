@@ -40,12 +40,11 @@ import {
   setCommunityReportsOnly,
   Loading,
   mutate,
-  RequestError,
   signIn,
-  useResource,
 } from "../../lib/api";
 import { Field, Select } from "../catalog/catalog";
 import { usePageMeta } from "../../lib/seo";
+import { useSession } from "../../lib/session";
 import { parseSteamSystemInfo, type SteamSystemInfo } from "./steam-system-info";
 import { mayBeSteamDeck } from "./steam-deck-detection";
 
@@ -60,19 +59,6 @@ type Device = {
   kernel?: string;
   gpuDriver?: string;
 };
-type ProfileData = {
-  user: {
-    display_name: string | null;
-    steam_id: string;
-    role: string;
-    preferred_device: string | null;
-    reduced_effects: number;
-    include_protondb: number;
-    reports_muted: number | null;
-  };
-  devices: Device[];
-};
-
 export function AddDeviceDialog({ onAdded }: { onAdded: () => Promise<void> | void }) {
   const steamInfoId = useId();
   const [open, setOpen] = useState(false);
@@ -424,15 +410,15 @@ export function Settings() {
     description: "Manage your ProtonLog preferences and saved devices.",
     noindex: true,
   });
-  const [refresh, setRefresh] = useState(0);
+  const session = useSession();
+  const refreshProfile = () => {
+    window.dispatchEvent(new Event("protonlog:profile-updated"));
+  };
   const [preferredDevice, setPreferredDevice] = useState<string | null>(null);
   const [reducedEffects, setReducedEffects] = useState<boolean | null>(null);
-  const result = useResource<ProfileData>("/api/profile", refresh, true);
-  const action = useMutation(() => {
-    setRefresh((v) => v + 1);
-    window.dispatchEvent(new Event("protonlog:profile-updated"));
-  });
-  const user = result.data?.user;
+  const action = useMutation(refreshProfile);
+  const user = session.data;
+  const devices = user?.devices ?? [];
   const effectsId = useId();
   const protondbId = useId();
   useEffect(() => {
@@ -444,12 +430,12 @@ export function Settings() {
   return (
     <PageShell width="narrow" className="py-0 sm:py-0">
       <h1 className="sr-only">Settings</h1>
-      {result.error instanceof RequestError && result.error.status === 401 ? (
+      {user === null ? (
         <a href={signIn("/settings")} className={filledActionLinkClassName}>
           Sign in with Steam
         </a>
-      ) : !result.data || !user ? (
-        <Loading error={result.error} />
+      ) : !user ? (
+        <Loading error={session.error} />
       ) : (
         <div className="grid gap-5">
           {action.error && <Alert variant="destructive">{action.error}</Alert>}
@@ -531,12 +517,12 @@ export function Settings() {
                 <h2 className="text-base font-semibold">Devices</h2>
                 <p className="mt-1 text-sm text-muted-foreground">Saved hardware for your reports.</p>
               </div>
-              <AddDeviceDialog onAdded={() => setRefresh((value) => value + 1)} />
+              <AddDeviceDialog onAdded={refreshProfile} />
             </div>
             <div className="min-w-0">
-              {result.data.devices.length > 0 ? (
+              {devices.length > 0 ? (
                 <ul className={recordListClassName}>
-                  {result.data.devices.map((device) => (
+                  {devices.map((device) => (
                     <li key={device.id}>
                       <div className="min-w-0">
                         <strong>{device.name}</strong>
@@ -546,7 +532,7 @@ export function Settings() {
                             .join(" · ")}
                         </p>
                       </div>
-                      <DeviceActions device={device} onChanged={() => setRefresh((value) => value + 1)} />
+                      <DeviceActions device={device} onChanged={refreshProfile} />
                     </li>
                   ))}
                 </ul>

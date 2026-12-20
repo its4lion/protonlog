@@ -86,6 +86,23 @@ test("account preference filters reports and does not use the shared cache", asy
   expect(anonymousData.items.map((item) => item.source).sort()).toEqual(["community", "protondb"]);
 });
 
+test("website game reports default to the viewer's preferred device", async () => {
+  db.exec("INSERT INTO games (app_id,title) VALUES (1011,'Preferred device test')");
+  db.exec(`INSERT INTO reports (id,app_id,source,author_id,visibility,tested_at,platform,runner,outcome) VALUES
+    ('41000000-0000-4000-8000-000000000001',1011,'community','user-a','public',1700000000000,'deck','official','works'),
+    ('41000000-0000-4000-8000-000000000002',1011,'community','user-a','public',1700000000000,'desktop','official','works')`);
+  expect((await request("/api/auth/update-user", { method: "POST", body: JSON.stringify({ preferredDevice: "deck" }) })).status).toBe(200);
+  const combined = await request("/api/games/1011?includeReports=1&age=all").then((r) => r.json()) as {
+    reports: { items: { platform: string }[] };
+  };
+  expect(combined.reports.items.map((item) => item.platform)).toEqual(["deck"]);
+  const separate = await request("/api/games/1011/reports?age=all").then((r) => r.json()) as {
+    items: { platform: string }[];
+  };
+  expect(separate.items.map((item) => item.platform)).toEqual(["deck"]);
+  expect((await request("/api/auth/update-user", { method: "POST", body: JSON.stringify({ preferredDevice: null }) })).status).toBe(200);
+});
+
 test("devices can only be edited or deleted by their owner", async () => {
   const own = "30000000-0000-4000-8000-000000000001";
   const other = "30000000-0000-4000-8000-000000000002";
@@ -96,6 +113,8 @@ test("devices can only be edited or deleted by their owner", async () => {
   expect((await request(`/api/devices/${other}`, { method: "DELETE" })).status).toBe(404);
   expect((await request(`/api/devices/${own}`, { method: "PUT", body: change })).status).toBe(200);
   expect(db.query("SELECT name, gpu FROM devices WHERE id = ?").get(own)).toEqual({ name: "Updated PC", gpu: "Test GPU" });
+  const sessionWithDevices = await request("/api/session").then((r) => r.json()) as { devices: { name: string; gpu?: string }[] };
+  expect(sessionWithDevices.devices).toContainEqual(expect.objectContaining({ name: "Updated PC", gpu: "Test GPU" }));
   expect((await request(`/api/devices/${own}`, { method: "DELETE" })).status).toBe(200);
   expect(db.query("SELECT name FROM devices WHERE id = ?").get(other)).toEqual({ name: "Their PC" });
 });

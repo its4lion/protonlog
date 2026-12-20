@@ -157,6 +157,15 @@ test("game details include Steam metadata, cache it, and support lite reads", as
   expect(data.steam).toMatchObject({ deckStatus: "verified", tier: "native" });
   expect(fetchCalls.filter((path) => path === "/api/appdetails")).toHaveLength(1);
 
+  const withReports = await request("/api/games/10?includeReports=1&age=all");
+  expect(withReports.status).toBe(200);
+  expect(withReports.headers.get("cache-control")).toBe("no-store");
+  const reportData = await withReports.json() as {
+    reports: { items: { id: string }[]; counts: { outcome: string; total: number }[] };
+  };
+  expect(reportData.reports.items).toHaveLength(1);
+  expect(reportData.reports.counts).toContainEqual({ outcome: "works", total: 1 });
+
   cacheStore.delete("http://localhost/api/games/10");
   fetchCalls = [];
   const cached = await request("/api/games/10");
