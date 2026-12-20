@@ -80,6 +80,7 @@ import {
 } from "../../lib/api";
 import { parseJsonObject } from "../../lib/utils";
 import { usePageMeta } from "../../lib/seo";
+import { useSession } from "../../lib/session";
 import { Field, FilterSelect, Pagination, statusBadgeClassName } from "../catalog/catalog";
 
 const filterNames = ["q", "outcome", "cpu", "gpu", "distro", "runner", "age", "version", "issue", "sort"];
@@ -518,7 +519,7 @@ function SteamDetails({
   onOpenChange,
 }: {
   game: Game;
-  info: ReturnType<typeof useResource<SteamGameDetails>>;
+  info: { data?: SteamGameDetails | null; error?: Error };
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -671,8 +672,8 @@ export function GamePage() {
   const persistId = useId();
   const navigate = useNavigate();
   const path = `/games/${id}`;
-  const session = useResource<Session | null>("/api/session");
-  const resource = useResource<{ game: Game }>(`/api/games/${id}`);
+  const session = useSession();
+  const resource = useResource<{ game: Game; steam: SteamGameDetails | null }>(`/api/games/${id}`);
   usePageMeta({
     title: resource.data ? `${resource.data.game.title} — Linux & Steam Deck compatibility` : "Game compatibility",
     description: resource.data
@@ -685,7 +686,7 @@ export function GamePage() {
     setSummarySlot(document.getElementById("game-sidebar-summary"));
   }, []);
   const [steamDisclosure, setSteamDisclosure] = useState<{ id: string; open: boolean }>();
-  const steamDetails = useResource<SteamGameDetails>(steamDisclosure?.id === id ? `/api/games/${id}/steam` : null);
+  const steamDetails = { data: resource.data?.steam ?? undefined, error: resource.error };
   const stored = remembered();
   const filters = new URLSearchParams(query);
   filters.delete("card");

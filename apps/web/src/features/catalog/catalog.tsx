@@ -204,24 +204,23 @@ export function SearchBox({
     if (!catalogSuggestions || !open || term.length < 2) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => {
-      const params = new URLSearchParams({ q: term, pageSize: "6" });
-      function updateResults(source: "local" | "steam", games: SearchEntry[]) {
-        if (controller.signal.aborted) return;
-        setResults((previous) => ({
-          ...(previous?.term === term ? previous : { term, local: [], steam: [] }),
-          [source]: games,
-        }));
-      }
-      void api<{ items: Pick<Game, "app_id" | "title" | "image_url">[] }>(`/api/catalog?${params}`, {
+      void api<{
+        local: { appId: number; title: string; imageUrl?: string | null }[];
+        steam: { appId: number; title: string; imageUrl?: string | null }[];
+      }>(`/api/search?${new URLSearchParams({ q: term })}`, {
         signal: controller.signal,
       })
-        .then(({ items }) => updateResults("local", items.map((item) => ({ id: item.app_id, title: item.title, imageUrl: item.image_url }))))
-        .catch(() => updateResults("local", []));
-      void api<{ appId: number; title: string; imageUrl: string | null }[]>(`/api/steam/search?${new URLSearchParams({ q: term })}`, {
-        signal: controller.signal,
-      })
-        .then((items) => updateResults("steam", items.map((item) => ({ id: item.appId, title: item.title, imageUrl: item.imageUrl }))))
-        .catch(() => updateResults("steam", []));
+        .then(({ local, steam }) => {
+          if (controller.signal.aborted) return;
+          setResults({
+            term,
+            local: local.map((item) => ({ id: item.appId, title: item.title, imageUrl: item.imageUrl })),
+            steam: steam.map((item) => ({ id: item.appId, title: item.title, imageUrl: item.imageUrl })),
+          });
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setResults({ term, local: [], steam: [] });
+        });
     }, 250);
     return () => {
       controller.abort();

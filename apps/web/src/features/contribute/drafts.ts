@@ -1,6 +1,6 @@
 import type { ReportObservation } from "@protonlog/catalog";
 
-export type SavedDraft = { appId: string; step: number };
+export type SavedDraft = { appId: string; step: number; title?: string; imageUrl?: string };
 
 export const reportDraftVersion = 4;
 const supportedVersions = [reportDraftVersion, 1] as const;
@@ -9,7 +9,7 @@ const draftPrefix = (steamId: string, version: number) => `${draftRootPrefix}v${
 export const reportDraftKey = (steamId: string, appId: string | number) =>
   draftPrefix(steamId, reportDraftVersion) + appId;
 
-function parseDraft(storage: Storage, key: string, version: number) {
+function parseEntry(storage: Storage, key: string, version: number) {
   try {
     const saved = JSON.parse(storage.getItem(key) ?? "null");
     if (
@@ -18,8 +18,12 @@ function parseDraft(storage: Storage, key: string, version: number) {
       typeof saved.draft === "object" &&
       !Array.isArray(saved.draft)
     )
-      return saved.draft as Record<string, unknown>;
+      return saved as { draft: Record<string, unknown>; title?: unknown; imageUrl?: unknown };
   } catch {}
+}
+
+function parseDraft(storage: Storage, key: string, version: number) {
+  return parseEntry(storage, key, version)?.draft;
 }
 
 export function readReportDraft(storage: Storage, steamId: string, appId: string | number) {
@@ -65,16 +69,29 @@ export function readSavedDrafts(storage: Storage, steamId: string, stepCount: nu
       const prefix = draftPrefix(steamId, version);
       const appId = key.slice(prefix.length);
       if (!/^\d{1,10}$/.test(appId)) continue;
-      const saved = parseDraft(storage, key, version);
+      const saved = parseEntry(storage, key, version);
       if (!saved || (drafts.get(appId)?.version ?? 0) > version) continue;
-      const savedStep = typeof saved.step === "number" || typeof saved.step === "string" ? Number(saved.step) : 0;
+      const savedStep = typeof saved.draft.step === "number" || typeof saved.draft.step === "string" ? Number(saved.draft.step) : 0;
       const step = Math.max(0, Math.min(stepCount - 1, savedStep || 0));
-      drafts.set(appId, { appId, step: Math.floor(step), version });
+      const title = typeof saved.title === "string" && saved.title.trim() ? saved.title.slice(0, 250) : undefined;
+      const imageUrl = typeof saved.imageUrl === "string" && saved.imageUrl ? saved.imageUrl : undefined;
+      drafts.set(appId, {
+        appId,
+        step: Math.floor(step),
+        version,
+        ...(title ? { title } : {}),
+        ...(imageUrl ? { imageUrl } : {}),
+      });
     }
   } catch {
     return [];
   }
-  return Array.from(drafts.values(), ({ appId, step }) => ({ appId, step }));
+  return Array.from(drafts.values(), ({ appId, step, title, imageUrl }) => ({
+    appId,
+    step,
+    ...(title ? { title } : {}),
+    ...(imageUrl ? { imageUrl } : {}),
+  }));
 }
 
 export type MultiplayerAnswer = Pick<ReportObservation, "attempted" | "played" | "appraisal">;

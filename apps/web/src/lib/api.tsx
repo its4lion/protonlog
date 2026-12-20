@@ -126,6 +126,7 @@ export type Session = {
   preferred_device: string | null;
   reduced_effects: number;
   include_protondb: number;
+  reports_muted?: number;
 };
 export type Game = {
   app_id: number;

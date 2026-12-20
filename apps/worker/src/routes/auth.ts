@@ -77,6 +77,7 @@ authRoutes.get("/api/session", async (c) => {
       preferred_device: user.preferred_device,
       reduced_effects: user.reduced_effects,
       include_protondb: user.include_protondb,
+      reports_muted: user.reports_muted,
     },
   );
 });

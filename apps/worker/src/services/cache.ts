@@ -2,10 +2,11 @@ import { appOrigin } from "@protonlog/auth";
 import { platforms } from "@protonlog/catalog";
 import type { Context } from "hono";
 import type { App, Env } from "../env";
-import { game } from "./catalog";
 
 const publicPaths = [
   "/api/catalog",
+  "/api/home",
+  "/api/dashboard",
   "/api/activity",
   "/api/stats",
   "/api/coverage",
@@ -53,12 +54,6 @@ export async function refreshPublicCache(env: Env, origin: string, appId: number
         result.reason instanceof Error ? result.reason.name : "UnknownError",
       );
   }
-  const summary = await game(env.DB, appId);
-  if (summary)
-    await cache.put(
-      new URL(`/api/games/${appId}`, origin).href,
-      Response.json(summary, { headers: { "cache-control": "public, max-age=0, s-maxage=60" } }),
-    );
 }
 
 export function recacheReport(c: Context<App>, appId: number) {

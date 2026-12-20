@@ -9,7 +9,7 @@ import { FilterDock } from "../../components/filter-dock";
 import { edgeToolbarButtonClassName } from "../../components/app-styles";
 import { ProtonDBSettingsLink } from "../../components/protondb-settings-link";
 import { EmptyState } from "../../components/widgets";
-import { api, date, type Game, Loading, NavLink, useResource, useSearchParams } from "../../lib/api";
+import { api, date, type Game, Loading, NavLink, useSearchParams } from "../../lib/api";
 import { usePageMeta } from "../../lib/seo";
 import { Badge, FilterSelect, Pagination, SearchBox } from "./catalog";
 
@@ -30,7 +30,13 @@ const quickFilters = [
 ];
 
 type ExploreGame = Game & { latestReport?: number | null; steamOnly?: boolean };
-type ExplorePage = { items: ExploreGame[]; hasNext: boolean; total: number };
+type ExplorePage = {
+  items: ExploreGame[];
+  hasNext: boolean;
+  total: number;
+  genres: string[];
+  steam?: { appId: number; title: string; imageUrl: string | null }[] | null;
+};
 type Filter = { name: string; label: string; options: Record<string, string> };
 const tierTextColors: Record<string, string> = {
   native: "text-sky-600 dark:text-sky-400",
@@ -119,25 +125,34 @@ export function Explore() {
   const query = useSearchParams();
   const term = query.get("q") ?? "";
   const grid = query.get("view") !== "list";
-  const catalogQuery = new URLSearchParams(query);
-  catalogQuery.delete("store");
-  catalogQuery.delete("view");
-  catalogQuery.set("pageSize", String(explorePageSize));
-  catalogQuery.set("includeTotal", "1");
-  const catalogPath = `/api/catalog?${catalogQuery}`;
-  const scopeQuery = new URLSearchParams(catalogQuery);
+  const page = Math.max(1, Number(query.get("page")) || 1);
+  const activeFilter =
+    ["deck", "tier", "genre", "native", "compatibility", "antiCheat", "minRecommended"].some((name) => {
+      const value = query.get(name);
+      if (!value || value === "all" || value === "0") return false;
+      return ["deck", "tier", "genre"].includes(name) ? readFilterValues(value).length > 0 : true;
+    });
+  const showSteam = Boolean(term && !activeFilter && (!query.get("page") || query.get("page") === "1"));
+  const exploreQuery = new URLSearchParams(query);
+  exploreQuery.delete("store");
+  exploreQuery.delete("view");
+  exploreQuery.set("pageSize", String(explorePageSize));
+  exploreQuery.set("includeTotal", "1");
+  if (showSteam) exploreQuery.set("includeSteam", "1");
+  const explorePath = `/api/explore?${exploreQuery}`;
+  const scopeQuery = new URLSearchParams(exploreQuery);
   scopeQuery.delete("page");
+  scopeQuery.delete("includeSteam");
   scopeQuery.sort();
   const scope = scopeQuery.toString();
-  const page = Math.max(1, Number(query.get("page")) || 1);
   const [retry, setRetry] = useState(0);
   const [pageState, setPageState] = useState<{ key: string; scope: string; data?: ExplorePage; dataPage?: number; error?: Error }>();
   const resultsRef = useRef<HTMLElement>(null);
   const scrollAfterLoad = useRef<{ scope: string; page: number } | null>(null);
-  const requestKey = `${catalogPath}:${retry}`;
+  const requestKey = `${explorePath}:${retry}`;
   useEffect(() => {
     const controller = new AbortController();
-    void api<ExplorePage>(catalogPath, { signal: controller.signal }).then(
+    void api<ExplorePage>(explorePath, { signal: controller.signal }).then(
       (data) => {
         if (controller.signal.aborted) return;
         setPageState({ key: requestKey, scope, data, dataPage: page });
@@ -151,12 +166,12 @@ export function Explore() {
       },
     );
     return () => controller.abort();
-  }, [catalogPath, requestKey, scope, page]);
+  }, [explorePath, requestKey, scope, page]);
   const current = pageState?.key === requestKey ? pageState : undefined;
   const isPending = !current;
   const data = current?.data ?? (isPending && pageState?.scope === scope ? pageState.data : undefined);
   const result = { data, error: current?.error, isPending };
-  const genres = useResource<{ genre: string }[]>("/api/genres");
+  const genreOptions = data?.genres ?? pageState?.data?.genres ?? [];
 
   const sidebarFilters: Filter[] = [
     { name: "deck", label: "Steam Deck status", options: { all: "Any status", ...deckStatuses } },
@@ -172,7 +187,7 @@ export function Explore() {
       label: "Genre",
       options: {
         all: "All genres",
-        ...Object.fromEntries((genres.data ?? []).map(({ genre }) => [genre, genre])),
+        ...Object.fromEntries(genreOptions.map((genre) => [genre, genre])),
       },
     },
     {
@@ -197,10 +212,6 @@ export function Explore() {
     if (!value || value === "all" || value === "0") return [];
     return readFilterValues(value).map((item) => ({ name, key: item, value: Object.hasOwn(options, item) ? options[item] : item }));
   });
-  const showSteam = Boolean(term && selected.length === 0 && (!query.get("page") || query.get("page") === "1"));
-  const store = useResource<{ appId: number; title: string; imageUrl: string | null }[]>(
-    showSteam ? `/api/steam/search?${new URLSearchParams({ q: term })}` : null,
-  );
   const hasFilters = Boolean(term || selected.length);
 
   function changeFilter({ name, value }: { name: string; value: string }) {
@@ -266,7 +277,9 @@ export function Explore() {
   );
   const hasResults = Boolean(result.data?.items.length);
   const catalogIds = new Set(result.data?.items.map((game) => game.app_id) ?? []);
-  const steamGames: ExploreGame[] = (store.data ?? []).filter((item) => !catalogIds.has(item.appId)).map((item) => ({
+  const steamResults = showSteam ? result.data?.steam : undefined;
+  const steamUnavailable = showSteam && steamResults === null;
+  const steamGames: ExploreGame[] = (steamResults ?? []).filter((item) => !catalogIds.has(item.appId)).map((item) => ({
     app_id: item.appId, title: item.title, image_url: item.imageUrl, tier: "unrated", steamOnly: true,
   }));
   const showPagination = Boolean(result.data || query.has("page"));
@@ -341,7 +354,7 @@ export function Explore() {
               <EmptyState title="Couldn’t load games" description={result.error.message} action={<Button type="button" variant="outline" onClick={() => setRetry((value) => value + 1)}>Try again</Button>} />
             ) : result.isPending ? (
               <Loading error={result.error} />
-            ) : !store.isPending && !store.error && !steamGames.length ? (
+            ) : !steamUnavailable && !steamGames.length ? (
               <EmptyState
                 title="No matching games"
                 description={
@@ -365,8 +378,8 @@ export function Explore() {
                   <ExploreResults games={steamGames} grid={grid} />
                 </>
               )}
-              {store.isPending && <p role="status" className="py-3 text-sm text-muted-foreground">Searching Steam…</p>}
-              {store.error && <p role="status" className="py-3 text-sm text-muted-foreground">Steam search is temporarily unavailable.</p>}
+              {result.isPending && <p role="status" className="py-3 text-sm text-muted-foreground">Searching Steam…</p>}
+              {steamUnavailable && <p role="status" className="py-3 text-sm text-muted-foreground">Steam search is temporarily unavailable.</p>}
             </section>
           )}
           {term && selected.length > 0 && <p className="mt-4 text-sm text-muted-foreground">Steam results are hidden while filters are active.</p>}

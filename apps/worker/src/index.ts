@@ -62,9 +62,13 @@ app.use("/api/*", async (c, next) => {
   }
   const personalCatalog =
     c.req.method === "GET" &&
-    (/^\/api\/games\/\d+(?:\/(?:reports|steam))?$/.test(path) ||
+    (/^\/api\/games\/\d+(?:\/reports)?$/.test(path) ||
       [
         "/api/catalog",
+        "/api/explore",
+        "/api/home",
+        "/api/dashboard",
+        "/api/search",
         "/api/library",
         "/api/stats",
         "/api/coverage",

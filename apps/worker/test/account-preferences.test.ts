@@ -547,7 +547,7 @@ test("authors can soft-delete flagged reports but not hidden reports", async () 
   expect((await request(`/api/reports/${flagged}/mine`)).status).toBe(404);
   expect((await request(`/api/reports/${flagged}`, { method: "PUT", body: JSON.stringify(edit) })).status).toBe(404);
   expect((await request(`/api/reports/${flagged}`, { method: "DELETE" })).status).toBe(404);
-  const profileAfterDelete = await request("/api/profile").then((r) => r.json()) as { reports: { id: string }[] };
+  const profileAfterDelete = await request("/api/contributors/76561198000000000").then((r) => r.json()) as { reports: { id: string }[] };
   expect(profileAfterDelete.reports.map((report) => report.id)).not.toContain(flagged);
   const queueAfterDelete = await request("/api/moderation?reason=wrong-game").then((r) => r.json()) as {
     items: { id: string; flags: string }[];

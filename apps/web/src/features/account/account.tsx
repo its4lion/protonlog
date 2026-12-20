@@ -40,11 +40,9 @@ import {
   setCommunityReportsOnly,
   Loading,
   mutate,
-  type Report,
   RequestError,
   signIn,
   useResource,
-  useSearchParams,
 } from "../../lib/api";
 import { Field, Select } from "../catalog/catalog";
 import { usePageMeta } from "../../lib/seo";
@@ -73,8 +71,6 @@ type ProfileData = {
     reports_muted: number | null;
   };
   devices: Device[];
-  reports: Report[];
-  hasNext: boolean;
 };
 
 export function AddDeviceDialog({ onAdded }: { onAdded: () => Promise<void> | void }) {
@@ -431,8 +427,7 @@ export function Settings() {
   const [refresh, setRefresh] = useState(0);
   const [preferredDevice, setPreferredDevice] = useState<string | null>(null);
   const [reducedEffects, setReducedEffects] = useState<boolean | null>(null);
-  const query = useSearchParams();
-  const result = useResource<ProfileData>(`/api/profile?${query}`, refresh, true);
+  const result = useResource<ProfileData>("/api/profile", refresh, true);
   const action = useMutation(() => {
     setRefresh((v) => v + 1);
     window.dispatchEvent(new Event("protonlog:profile-updated"));
