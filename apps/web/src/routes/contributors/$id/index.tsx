@@ -4,7 +4,6 @@ import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { PageShell } from "../../../components/page-shell";
 import { ReportActions } from "../../../components/report-actions";
-import { SuccessAlert } from "../../../components/widgets";
 import { Pagination } from "../../../features/catalog/catalog";
 import { ReportCard } from "../../../features/game/game";
 import { date, Loading, type Report, type Session, useResource, useSearchParams } from "../../../lib/api";
@@ -165,11 +164,6 @@ function Contributor() {
             </div>
             <ProfileStats stats={profile.stats} />
           </header>
-          {profile.is_self && query.get("status") === "report-saved" && (
-            <div className="border-b border-border px-4 py-3 md:px-6">
-              <SuccessAlert>Your report was saved.</SuccessAlert>
-            </div>
-          )}
           {reportSection}
         </div>
       ) : (

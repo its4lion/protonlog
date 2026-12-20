@@ -844,7 +844,6 @@ function Questionnaire({
         void navigate({
           to: "/contributors/$id",
           params: { id: profile.user.steam_id },
-          search: { status: "report-saved" },
           hash: "reports",
           replace: true,
         });

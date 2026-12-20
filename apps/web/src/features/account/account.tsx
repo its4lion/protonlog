@@ -137,6 +137,7 @@ export function AddDeviceDialog({ onAdded }: { onAdded: () => Promise<void> | vo
               await mutate("/api/devices", Object.fromEntries(new FormData(event.currentTarget)));
               await onAdded();
               setOpen(false);
+              toast.add({ title: "Device added", type: "success" });
             } catch (error) {
               setError((error as Error).message);
             } finally {
@@ -495,11 +496,12 @@ export function Settings() {
                     onChange={async ({ value }) => {
                       setPreferredDevice(value);
                       if (
-                        !(await action.run("/api/auth/update-user", {
+                        await action.run("/api/auth/update-user", {
                           preferredDevice: value === "all" ? null : value,
-                        }))
+                        })
                       )
-                        setPreferredDevice(user.preferred_device ?? "all");
+                        toast.add({ title: "Default report device updated", type: "success" });
+                      else setPreferredDevice(user.preferred_device ?? "all");
                     }}
                   />
                 </div>
@@ -516,8 +518,12 @@ export function Settings() {
                     disabled={action.pending}
                     onCheckedChange={async (enabled) => {
                       setReducedEffects(enabled);
-                      if (!(await action.run("/api/auth/update-user", { reducedEffects: enabled })))
-                        setReducedEffects(Boolean(user.reduced_effects));
+                      if (await action.run("/api/auth/update-user", { reducedEffects: enabled }))
+                        toast.add({
+                          title: enabled ? "Visual effects reduced" : "Visual effects restored",
+                          type: "success",
+                        });
+                      else setReducedEffects(Boolean(user.reduced_effects));
                     }}
                   />
                 </div>
