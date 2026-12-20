@@ -1,10 +1,8 @@
 import { compatibilityTiers } from "@protonlog/catalog";
-import { Alert } from "@protonlog/ui/components/alert";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { SupportProtonLog } from "../../components/call-to-action-3";
 import { PageShell } from "../../components/page-shell";
-import { useSearchParams } from "../../lib/api";
 import { usePageMeta } from "../../lib/seo";
 
 export const Route = createFileRoute("/about/")({ component: About });
@@ -38,7 +36,6 @@ function About() {
     description:
       "How ProtonLog compatibility ratings work, where the report data comes from, and licensing information.",
   });
-  const status = useSearchParams().get("status");
   const support = (import.meta.env.VITE_SUPPORT_URL as string | undefined)?.trim();
   const supportUrl = support && URL.canParse(support) && new URL(support).protocol === "https:" ? support : null;
   return (
@@ -49,11 +46,6 @@ function About() {
           A free, independent community catalog for Steam games on Linux and Steam Deck.
         </p>
       </header>
-      {status?.startsWith("signin-") && (
-        <Alert variant="destructive" className="mt-4">
-          {status === "signin-unavailable" ? "Steam sign-in is unavailable on this instance." : "Steam sign-in didn’t finish."}
-        </Alert>
-      )}
       <div className="grid">
       <section aria-labelledby="about-project" className="-mx-4 border-b border-border px-4 py-6 md:-mx-6 md:px-6">
         <h2 id="about-project" className="text-base font-semibold">Built by the community</h2>
