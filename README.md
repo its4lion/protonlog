@@ -41,6 +41,14 @@ To test Steam sign-in, create `apps/worker/.dev.vars` from the [example](apps/wo
 
 In production the Worker is served at `https://protonlog.its4lion.dev`: `wrangler.jsonc` sets `APP_ORIGIN` to that canonical origin, binds the custom domain route, and disables alternate Worker hostnames (`workers.dev`, preview URLs). Auth and non-GET API requests fail closed when `APP_ORIGIN` is missing.
 
+### Deployment
+
+Run the deploy script from the repository root to build the web assets, apply pending remote D1 migrations, and deploy the Worker:
+
+```sh
+bun run deploy
+```
+
 ### Local API
 
 Fetch a page of published reports.
