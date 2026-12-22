@@ -1,8 +1,9 @@
-import { catalogGames } from "@protonlog/d1";
-import { desc, gt } from "drizzle-orm";
+import { gameStats, games } from "@protonlog/d1";
+import { desc, eq, gt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { App } from "../env";
+import { getContentVersion, publicCacheKey } from "../services/cache";
 
 const publicPaths = [
   { path: "/", changefreq: "daily", priority: "1.0" },
@@ -39,11 +40,18 @@ seoRoutes.get("/robots.txt", (c) => {
 
 seoRoutes.get("/sitemap.xml", async (c) => {
   const origin = new URL(c.req.url).origin;
-  const games = await drizzle(c.env.DB)
-    .select({ appId: catalogGames.appId })
-    .from(catalogGames)
-    .where(gt(catalogGames.reportCount, 0))
-    .orderBy(desc(catalogGames.reportCount))
+  const cache = typeof caches === "undefined" ? undefined : (caches as CacheStorage & { default: Cache }).default;
+  const cacheKey = publicCacheKey(new URL("/sitemap.xml", origin), await getContentVersion(c.env.DB));
+  if (cache) {
+    const hit = await cache.match(cacheKey).catch(() => undefined);
+    if (hit) return hit;
+  }
+  const topGames = await drizzle(c.env.DB)
+    .select({ appId: games.appId })
+    .from(gameStats)
+    .innerJoin(games, eq(games.appId, gameStats.appId))
+    .where(gt(gameStats.count, 0))
+    .orderBy(desc(gameStats.count))
     .limit(500);
   const urls = [
     ...publicPaths.map((entry) => ({
@@ -51,7 +59,7 @@ seoRoutes.get("/sitemap.xml", async (c) => {
       changefreq: entry.changefreq,
       priority: entry.priority,
     })),
-    ...games.map((entry) => ({
+    ...topGames.map((entry) => ({
       loc: `${origin}/games/${entry.appId}`,
       changefreq: "weekly",
       priority: "0.6",
@@ -62,8 +70,13 @@ seoRoutes.get("/sitemap.xml", async (c) => {
 ${urls.map((entry) => `  <url><loc>${entry.loc}</loc><changefreq>${entry.changefreq}</changefreq><priority>${entry.priority}</priority></url>`).join("\n")}
 </urlset>
 `;
-  return c.body(xml, 200, {
-    "content-type": "application/xml; charset=utf-8",
-    "cache-control": "public, max-age=0, s-maxage=3600",
+  const response = new Response(xml, {
+    status: 200,
+    headers: {
+      "content-type": "application/xml; charset=utf-8",
+      "cache-control": "public, max-age=0, s-maxage=3600",
+    },
   });
+  if (cache) c.executionCtx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
 });

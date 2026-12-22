@@ -7,7 +7,7 @@ import { moderationRoutes } from "./routes/moderation";
 import { publicRoutes } from "./routes/public";
 import { reportsRoutes } from "./routes/reports";
 import { seoRoutes } from "./routes/seo";
-import { cacheable } from "./services/cache";
+import { bumpContentVersion, cacheable, cacheTtl, getContentVersion, publicCacheKey } from "./services/cache";
 import { syncSteamPlatforms } from "./services/steam-platforms";
 import { expireRatings } from "./services/rating";
 import { appOrigin, authCookiePrefix } from "@protonlog/auth";
@@ -75,29 +75,74 @@ app.use("/api/*", async (c, next) => {
         "/api/activity",
         "/api/steam/most-played",
       ].includes(path));
-  const hasSession = personalCatalog && Boolean(c.req.header("cookie")?.includes(`${authCookiePrefix}.`));
-  if (hasSession) {
+  const hasSession = Boolean(c.req.header("cookie")?.includes(`${authCookiePrefix}.`));
+  if (personalCatalog && hasSession) {
     const user = await viewer(c);
     if (user) {
       c.set("viewer", user);
+      let normalized = false;
       if (!user.include_protondb) {
         url.searchParams.set("communityOnly", "1");
-        c.req.raw = new Request(url, c.req.raw);
+        normalized = true;
       }
+      const reportDefaults =
+        /^\/api\/games\/\d+\/reports$/.test(path) ||
+        (/^\/api\/games\/\d+$/.test(path) && url.searchParams.get("includeReports") === "1");
+      if (
+        reportDefaults &&
+        !url.searchParams.has("device") &&
+        user.preferred_device &&
+        user.preferred_device !== "all"
+      ) {
+        url.searchParams.set("device", user.preferred_device);
+        normalized = true;
+      }
+      if (normalized) c.req.raw = new Request(url, c.req.raw);
     }
   }
-  const eligible = !hasSession && c.req.method === "GET" && cacheable(url);
-  if (eligible) url.searchParams.sort();
-  const cacheKey = `${url.origin}${url.pathname}${url.search}`;
-  const cache = (caches as CacheStorage & { default: Cache }).default;
+  const contributorProfile = /^\/api\/contributors\/\d+$/.test(path);
+  const eligible =
+    c.req.method === "GET" &&
+    !(contributorProfile && hasSession) &&
+    cacheable(url);
+  let cacheKey: string | undefined;
   if (eligible) {
+    url.searchParams.sort();
+    cacheKey = publicCacheKey(url, await getContentVersion(c.env.DB));
+  }
+  const cache = (caches as CacheStorage & { default: Cache }).default;
+  if (eligible && cacheKey) {
     const hit = await cache.match(cacheKey);
-    if (hit) return hit;
+    if (hit) {
+      if (hasSession) {
+        const prepared = c.res;
+        if (prepared.headers.has("set-cookie")) {
+          c.res = hit;
+          c.res.headers.set("cache-control", "no-store");
+          return c.res;
+        }
+      }
+      return hit;
+    }
   }
   await next();
-  if (eligible && c.res.ok && !c.res.headers.has("set-cookie")) {
-    c.res.headers.set("cache-control", "public, max-age=0, s-maxage=60");
-    c.executionCtx.waitUntil(cache.put(cacheKey, c.res.clone()));
+  if (eligible && cacheKey && c.res.ok) {
+    const ttl = `public, max-age=0, s-maxage=${cacheTtl(url)}`;
+    const headers = new Headers(c.res.headers);
+    const hasSetCookie = headers.has("set-cookie");
+    headers.delete("set-cookie");
+    headers.set("cache-control", ttl);
+    const cached = new Response(c.res.clone().body, {
+      status: c.res.status,
+      statusText: c.res.statusText,
+      headers,
+    });
+    c.executionCtx.waitUntil(cache.put(cacheKey, cached));
+    if (hasSetCookie) {
+      if (!c.res.headers.has("cache-control")) c.res.headers.set("cache-control", "no-store");
+    } else {
+      c.res.headers.set("cache-control", ttl);
+    }
   } else if (!c.res.headers.has("cache-control")) c.res.headers.set("cache-control", "no-store");
 });
 app.route("/", seoRoutes);
@@ -127,9 +172,13 @@ export default {
       purgeFlagPii(env.DB, controller.scheduledTime),
       purgeReportCreations(env.DB, controller.scheduledTime),
       (async () => {
+        let expired = 0;
         for (let batch = 0; batch < 10; batch++) {
-          if ((await expireRatings(env.DB, controller.scheduledTime)) < 200) break;
+          const count = await expireRatings(env.DB, controller.scheduledTime);
+          expired += count;
+          if (count < 200) break;
         }
+        if (expired > 0) await bumpContentVersion(env.DB);
       })(),
     ]);
   },

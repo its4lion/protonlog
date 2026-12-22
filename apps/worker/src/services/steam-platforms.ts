@@ -3,6 +3,7 @@ import type { DeckStatus } from "@protonlog/catalog";
 import { fetchSteamPlatformSupport } from "@protonlog/steam";
 import { and, inArray, isNull, lt, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { bumpContentVersion } from "./cache";
 
 const batchSize = 96;
 const batchesPerRun = 8;
@@ -57,5 +58,6 @@ export async function syncSteamPlatforms(binding: D1Database, checkedAt = new Da
     if (first) await db.batch([first, ...rest]);
     updated += [...groups.values()].reduce((total, group) => total + group.appIds.length, 0);
   }
+  if (updated > 0) await bumpContentVersion(binding);
   return updated;
 }

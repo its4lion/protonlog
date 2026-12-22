@@ -294,9 +294,7 @@ export async function refreshInsights(db: D1Database, appId: number, now = Date.
 
 export async function expireRatings(db: D1Database, now = Date.now()) {
   const due = await db
-    .prepare(
-      "SELECT app_id FROM rating_stats WHERE next_expiry <= ? OR insights_updated_at IS NULL ORDER BY next_expiry LIMIT 200",
-    )
+    .prepare("SELECT app_id FROM rating_stats WHERE next_expiry <= ? ORDER BY next_expiry LIMIT 200")
     .bind(now)
     .all<{ app_id: number }>();
   if (!due.results.length) return 0;

@@ -7,7 +7,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { Hono } from "hono";
 import type { App } from "../env";
 import { body } from "../lib/request";
-import { recacheReport } from "../services/cache";
+import { bumpContentVersion } from "../services/cache";
 import { refreshStats } from "../services/catalog";
 import { refreshRating } from "../services/rating";
 import { ownedReportFields } from "../services/report-fields";
@@ -363,7 +363,7 @@ moderationRoutes.post("/api/moderation/:id", async (c) => {
   } else await db.batch([history, resolveFlags]);
   if (decision !== "dismiss") {
     await refreshRating(c.env.DB, report.app_id);
-    recacheReport(c, report.app_id);
+    await bumpContentVersion(c.env.DB);
   }
   return c.json({ ok: true });
 });

@@ -101,6 +101,7 @@ afterAll(async () => {
 test("consolidated page endpoints return their combined payloads", async () => {
   const home = await request("/api/home");
   expect(home.status).toBe(200);
+  expect(home.headers.get("cache-control")).toContain("s-maxage=300");
   const homeData = await home.json() as {
     popular: { app_id: number }[];
     recent: { app_id: number }[];
@@ -145,6 +146,34 @@ test("consolidated page endpoints return their combined payloads", async () => {
   expect(searchData.steam.map((item) => item.appId)).toEqual([10, 99]);
 });
 
+test("catalog popular and recent sorts use indexed fast paths", async () => {
+  for (let index = 1; index <= 30; index++) {
+    const appId = 6000 + index;
+    db.query("INSERT INTO games (app_id,title,genres) VALUES (?,?,?)").run(appId, `Fast ${String(index).padStart(2, "0")}`, "[]");
+    db.query("INSERT INTO game_stats (app_id,total,works,tweaks,issues,blocked,unknown,latest) VALUES (?,?,?,0,0,0,0,?)")
+      .run(appId, index, index, 1700000000000 + index);
+  }
+  db.query("INSERT INTO games (app_id,title,genres) VALUES (7000,'Unreported','[]')").run();
+
+  const popular = await request("/api/catalog?pageSize=24");
+  expect(popular.status).toBe(200);
+  const popularData = await popular.json() as { items: { app_id: number; reportCount: number }[] };
+  expect(popularData.items).toHaveLength(24);
+  expect(popularData.items[0]).toMatchObject({ app_id: 6030, reportCount: 30 });
+  expect(popularData.items[23]).toMatchObject({ app_id: 6007, reportCount: 7 });
+
+  const recent = await request("/api/catalog?pageSize=24&sort=recent");
+  expect(recent.status).toBe(200);
+  const recentData = await recent.json() as { items: { app_id: number; latestReport: number }[] };
+  expect(recentData.items[0]).toMatchObject({ app_id: 6030, latestReport: 1700000000030 });
+  expect(recentData.items[23]).toMatchObject({ app_id: 6007, latestReport: 1700000000007 });
+
+  const explore = await request("/api/explore?pageSize=48&includeTotal=1");
+  expect(explore.status).toBe(200);
+  const exploreData = await explore.json() as { total: number; genres: string[] };
+  expect(exploreData.total).toBe(33);
+});
+
 test("game details include Steam metadata, cache it, and support lite reads", async () => {
   fetchCalls = [];
   const full = await request("/api/games/10");
@@ -159,21 +188,21 @@ test("game details include Steam metadata, cache it, and support lite reads", as
 
   const withReports = await request("/api/games/10?includeReports=1&age=all");
   expect(withReports.status).toBe(200);
-  expect(withReports.headers.get("cache-control")).toBe("no-store");
+  expect(withReports.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=60");
   const reportData = await withReports.json() as {
     reports: { items: { id: string }[]; counts: { outcome: string; total: number }[] };
   };
   expect(reportData.reports.items).toHaveLength(1);
   expect(reportData.reports.counts).toContainEqual({ outcome: "works", total: 1 });
 
-  cacheStore.delete("http://localhost/api/games/10");
+  cacheStore.delete("http://localhost/__cache/v0/api/games/10");
   fetchCalls = [];
   const cached = await request("/api/games/10");
   expect(cached.status).toBe(200);
   expect(fetchCalls).toEqual([]);
   expect(await cached.json()).toMatchObject({ steam: { deckStatus: "verified", tier: "native" } });
 
-  cacheStore.delete("http://localhost/api/games/10");
+  cacheStore.delete("http://localhost/__cache/v0/api/games/10");
   fetchCalls = [];
   const lite = await request("/api/games/10?lite=1");
   expect(lite.status).toBe(200);
@@ -183,4 +212,11 @@ test("game details include Steam metadata, cache it, and support lite reads", as
   const steamOnly = await request("/api/games/99?lite=1");
   expect(steamOnly.status).toBe(200);
   expect(await steamOnly.json()).toMatchObject({ game: { app_id: 99, title: "Steam Only" } });
+
+  db.exec("INSERT INTO reports (id,app_id,source,visibility,tested_at,platform,runner,outcome) VALUES ('30000000-0000-4000-8000-000000000002',10,'protondb','public',1700000000000,'desktop','official','works')");
+  db.exec("UPDATE cache_state SET value = value + 1 WHERE key = 'content'");
+  const freshReports = await request("/api/games/10?includeReports=1&age=all");
+  expect(freshReports.status).toBe(200);
+  const freshData = await freshReports.json() as { reports: { items: { id: string }[] } };
+  expect(freshData.reports.items).toHaveLength(2);
 });

@@ -266,6 +266,11 @@ export const moderationHistory = sqliteTable(
   (table) => [index("moderation_history_target_idx").on(table.targetUserId, table.createdAt)],
 );
 
+export const cacheState = sqliteTable("cache_state", {
+  key: text().primaryKey().notNull(),
+  value: integer().notNull(),
+});
+
 export const importRuns = sqliteTable("import_runs", {
   version: text().primaryKey(),
   archive: text().notNull(),
