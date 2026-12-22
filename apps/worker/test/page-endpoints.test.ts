@@ -114,6 +114,10 @@ test("consolidated page endpoints return their combined payloads", async () => {
   expect(homeData.stats.games).toBeGreaterThan(0);
   expect(homeData.recent.length).toBeGreaterThan(0);
   expect(Array.isArray(homeData.outOfBox)).toBe(true);
+  const cachedHome = await request("/api/home");
+  expect(cachedHome.status).toBe(200);
+  expect(cachedHome.headers.get("cache-control")).toBe("no-store");
+  expect(await cachedHome.json()).toEqual(homeData);
 
   const dashboard = await request("/api/dashboard");
   expect(dashboard.status).toBe(200);

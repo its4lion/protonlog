@@ -115,14 +115,16 @@ app.use("/api/*", async (c, next) => {
     const hit = await cache.match(cacheKey);
     if (hit) {
       if (hasSession) {
-        const prepared = c.res;
-        if (prepared.headers.has("set-cookie")) {
+        const prepared = c.res.headers;
+        if (prepared.has("set-cookie")) {
           c.res = hit;
           c.res.headers.set("cache-control", "no-store");
           return c.res;
         }
       }
-      return hit;
+      const response = new Response(hit.body, hit);
+      response.headers.set("cache-control", "no-store");
+      return response;
     }
   }
   await next();
