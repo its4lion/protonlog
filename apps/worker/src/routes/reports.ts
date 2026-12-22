@@ -18,7 +18,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import type { App } from "../env";
 import { body } from "../lib/request";
-import { recacheReport } from "../services/cache";
+import { bumpContentVersion } from "../services/cache";
 import { isPublicReport, refreshStats } from "../services/catalog";
 import { refreshRating } from "../services/rating";
 import { ownedReportFields } from "../services/report-fields";
@@ -251,7 +251,7 @@ const submit = async (c: Context<App>, id?: string) => {
   }
   if (!changed) return c.json({ error: "Report could not be saved. Try again later." }, 409);
   await refreshRating(c.env.DB, p.appId);
-  recacheReport(c, p.appId);
+  await bumpContentVersion(c.env.DB);
   return c.json({ id: reportId, short_id: shortId, appId: p.appId, visibility });
 };
 reportsRoutes.post("/api/reports", (c) => submit(c));
@@ -300,7 +300,7 @@ reportsRoutes.delete("/api/reports/:id", async (c) => {
       }),
     ]);
     await refreshRating(c.env.DB, report.app_id);
-    recacheReport(c, report.app_id);
+    await bumpContentVersion(c.env.DB);
     return c.json({ ok: true });
   }
   // A clean report still uses a conditional delete so a flag arriving mid-request
@@ -325,7 +325,7 @@ reportsRoutes.delete("/api/reports/:id", async (c) => {
   if (!deleted.meta.changes)
     return c.json({ error: "This report is under moderation review and cannot be deleted right now." }, 409);
   await refreshRating(c.env.DB, report.app_id);
-  recacheReport(c, report.app_id);
+  await bumpContentVersion(c.env.DB);
   return c.json({ ok: true });
 });
 reportsRoutes.post("/api/reports/:id/flag", async (c) => {

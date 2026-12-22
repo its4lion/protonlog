@@ -221,6 +221,7 @@ export async function runImport(argv = process.argv.slice(2)) {
       status,
       newer,
     ),
+    stmt("UPDATE cache_state SET value = value + 1 WHERE key = 'content'"),
   ]);
   console.log(
     `Imported ${newer} reports from ${manifest.archive}${manifest.stats.skipped ? `; skipped ${manifest.stats.skipped} Chromebook reports` : ""}.`,

@@ -76,15 +76,22 @@ test("published reports export supports cursor pagination without author data", 
   ).toBe(400);
 });
 
-test("only canonical aggregate routes are eligible for the public cache", async () => {
+test("only public read routes are eligible for the public cache", async () => {
   const { cacheable } = await import("../src/services/cache");
   expect(cacheable(new URL("https://example.test/api/v1/catalog?deck=verified"))).toBe(false);
   expect(cacheable(new URL("https://example.test/api/v1/games/10"))).toBe(true);
-  expect(cacheable(new URL("https://example.test/api/v1/games/10?page=2"))).toBe(false);
-  expect(cacheable(new URL("https://example.test/api/v1/games/10/reports"))).toBe(false);
-  expect(cacheable(new URL("https://example.test/api/v1/games/10/reports?page=2"))).toBe(false);
-  expect(cacheable(new URL("https://example.test/api/v1/reports"))).toBe(false);
+  expect(cacheable(new URL("https://example.test/api/v1/games/10?page=2"))).toBe(true);
+  expect(cacheable(new URL("https://example.test/api/v1/games/10/reports"))).toBe(true);
+  expect(cacheable(new URL("https://example.test/api/v1/games/10/reports?page=2"))).toBe(true);
+  expect(cacheable(new URL("https://example.test/api/v1/reports"))).toBe(true);
   expect(cacheable(new URL("https://example.test/api/library"))).toBe(false);
+  expect(cacheable(new URL("https://example.test/api/home?communityOnly=1"))).toBe(true);
+  expect(cacheable(new URL("https://example.test/api/games/10?communityOnly=1"))).toBe(true);
+  expect(cacheable(new URL("https://example.test/api/games/10?includeReports=1"))).toBe(true);
+  expect(cacheable(new URL("https://example.test/api/activity?device=deck&communityOnly=1"))).toBe(true);
+  expect(cacheable(new URL("https://example.test/api/session"))).toBe(false);
+  expect(cacheable(new URL("https://example.test/api/profile"))).toBe(false);
+  expect(cacheable(new URL("https://example.test/api/moderation"))).toBe(false);
 });
 
 test("robots.txt and sitemap.xml describe the public site", async () => {

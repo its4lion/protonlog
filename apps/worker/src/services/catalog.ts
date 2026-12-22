@@ -33,6 +33,7 @@ import {
   gte,
   gt,
   inArray,
+  isNotNull,
   isNull,
   max,
   or,
@@ -210,13 +211,41 @@ export async function catalog(binding: D1Database, query: Filters, owned?: { app
     rating: communityOnly ? sql`instr('|native|platinum|gold|silver|bronze|borked|pending|outdated|unrated|', '|' || (${communityTier}) || '|')` : catalogGames.sortTier,
     playtime: library ? desc(steamLibraryPlaytime(catalogGames.appId, library)) : byTitle,
   };
-  const items = await gameQuery(db, communityOnly)
-    .where(and(...conditions))
-    .orderBy(order[filters.sort], catalogGames.title, catalogGames.appId)
-    .limit(size + 1)
-    .offset((filters.page - 1) * size);
+  const offset = (filters.page - 1) * size;
+  const items = await (async () => {
+    // Ordering by the underlying indexed stats columns avoids scanning the
+    // whole catalog view (and sorting it) for the common unfiltered views.
+    if (!communityOnly && !library && conditions.length === 0 && (filters.sort === "popular" || filters.sort === "recent")) {
+      const ranked = db
+        .select({ appId: games.appId })
+        .from(gameStats)
+        .innerJoin(games, eq(games.appId, gameStats.appId))
+        .where(filters.sort === "recent" ? isNotNull(gameStats.latest) : undefined)
+        .orderBy(
+          filters.sort === "recent" ? desc(gameStats.latest) : desc(gameStats.count),
+          asc(games.title),
+          asc(games.appId),
+        )
+        .limit(size + 1)
+        .offset(offset)
+        .as("ranked");
+      const rankedItems = await gameQuery(db, false)
+        .innerJoin(ranked, eq(catalogGames.appId, ranked.appId))
+        .orderBy(order[filters.sort], catalogGames.title, catalogGames.appId);
+      // Games without a stats row sort after reported games; fall back to the
+      // complete query when the requested page reaches that tail.
+      if (rankedItems.length > size) return rankedItems;
+    }
+    return gameQuery(db, communityOnly)
+      .where(and(...conditions))
+      .orderBy(order[filters.sort], catalogGames.title, catalogGames.appId)
+      .limit(size + 1)
+      .offset(offset);
+  })();
   const total = query.includeTotal === "1"
-    ? (await db.select({ count: count() }).from(catalogGames).where(and(...conditions)).get())?.count ?? 0
+    ? conditions.length === 0
+      ? (await db.select({ count: count() }).from(games).get())?.count ?? 0
+      : (await db.select({ count: count() }).from(catalogGames).where(and(...conditions)).get())?.count ?? 0
     : undefined;
   return { items: items.slice(0, size), hasNext: items.length > size, ...(total !== undefined ? { total } : {}) };
 }

@@ -1,62 +1,54 @@
-import { appOrigin } from "@protonlog/auth";
-import { platforms } from "@protonlog/catalog";
-import type { Context } from "hono";
-import type { App, Env } from "../env";
+const publicReadPaths = [
+  /^\/api\/catalog$/,
+  /^\/api\/explore$/,
+  /^\/api\/home$/,
+  /^\/api\/dashboard$/,
+  /^\/api\/search$/,
+  /^\/api\/stats$/,
+  /^\/api\/coverage$/,
+  /^\/api\/genres$/,
+  /^\/api\/activity$/,
+  /^\/api\/steam\/search$/,
+  /^\/api\/steam\/most-played$/,
+  /^\/api\/games\/\d+$/,
+  /^\/api\/games\/\d+\/reports$/,
+  /^\/api\/contributors\/\d+$/,
+  /^\/api\/v1\/games\/\d+$/,
+  /^\/api\/v1\/games\/\d+\/reports$/,
+  /^\/api\/v1\/reports$/,
+];
 
-const publicPaths = [
-  "/api/catalog",
+const longCachePaths = new Set([
   "/api/home",
   "/api/dashboard",
-  "/api/activity",
   "/api/stats",
   "/api/coverage",
   "/api/genres",
   "/api/steam/most-played",
-  ...Object.keys(platforms).map((device) => `/api/activity?device=${device}`),
-];
+]);
 
-// Report content is deliberately not shared-cached. A hidden or deleted report
-// must stop being served immediately, and query variants cannot be reliably
-// invalidated. Only aggregate summaries are cached, and only under canonical
-// URLs (no arbitrary query strings).
 export function cacheable(url: URL) {
-  if (url.search) return publicPaths.includes(url.pathname + url.search);
-  return (
-    /^\/api\/v1\/games\/\d+$/.test(url.pathname) ||
-    publicPaths.includes(url.pathname) ||
-    /^\/api\/games\/\d+$/.test(url.pathname)
-  );
+  return publicReadPaths.some((pattern) => pattern.test(url.pathname));
 }
 
-export async function refreshPublicCache(env: Env, origin: string, appId: number) {
-  const urls = [
-    ...publicPaths,
-    `/api/games/${appId}`,
-    `/api/v1/games/${appId}`,
-  ].map((path) => new URL(path, origin).href);
-  const cache = (caches as CacheStorage & { default: Cache }).default;
-  const invalidations: Promise<unknown>[] = urls.map((url) => cache.delete(url));
-  if (env.CACHE_ZONE_ID && env.CACHE_PURGE_TOKEN) {
-    invalidations.push(
-      fetch(`https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(env.CACHE_ZONE_ID)}/purge_cache`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${env.CACHE_PURGE_TOKEN}`, "content-type": "application/json" },
-        body: JSON.stringify({ files: urls }),
-      }).then((response) => {
-        if (!response.ok) throw new Error(`Cloudflare cache purge failed: ${response.status}`);
-      }),
-    );
-  }
-  for (const result of await Promise.allSettled(invalidations)) {
-    if (result.status === "rejected")
-      console.error(
-        "Public cache invalidation failed",
-        result.reason instanceof Error ? result.reason.name : "UnknownError",
-      );
-  }
+export function cacheTtl(url: URL) {
+  return longCachePaths.has(url.pathname) ? 300 : 60;
 }
 
-export function recacheReport(c: Context<App>, appId: number) {
-  const origin = appOrigin(c.env.APP_ORIGIN) ?? new URL(c.req.url).origin;
-  c.executionCtx.waitUntil(refreshPublicCache(c.env, origin, appId));
+export function publicCacheKey(url: URL, version: number) {
+  const key = new URL(url);
+  key.searchParams.sort();
+  return `${key.origin}/__cache/v${version}${key.pathname}${key.search}`;
+}
+
+export async function getContentVersion(db: D1Database) {
+  const result = await db
+    .prepare("SELECT value FROM cache_state WHERE key = 'content'")
+    .bind()
+    .all<{ value: number }>();
+  return result.results?.[0]?.value ?? 0;
+}
+
+export async function bumpContentVersion(db: D1Database) {
+  await db.prepare("UPDATE cache_state SET value = value + 1 WHERE key = 'content'").bind().run();
 }

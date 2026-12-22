@@ -6,6 +6,7 @@ import { and, count, desc, eq, gt, isNull, max, ne, or, sum } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { App } from "../env";
+import { bumpContentVersion } from "../services/cache";
 import { activityFields, catalog, catalogCoverage, game, gamesByIds, isPublicReport, reportList } from "../services/catalog";
 import { cachedGameMetadata } from "../services/steam-metadata";
 
@@ -175,25 +176,7 @@ catalogRoutes.get("/api/games/:id", async (c) => {
       const refreshed = await game(c.env.DB, id, true);
       if (refreshed) visibleTier = refreshed.game.tier;
     }
-    if (update.meta.changes > 0) {
-      const cache = (caches as CacheStorage & { default: Cache }).default;
-      const origin = new URL(c.req.url).origin;
-      c.executionCtx.waitUntil(
-        Promise.all(
-          [
-            `/api/games/${id}`,
-            `/api/v1/games/${id}`,
-            "/api/catalog",
-            "/api/coverage",
-            "/api/home",
-            "/api/dashboard",
-            "/api/steam/most-played",
-          ].map((path) =>
-            cache.delete(new URL(path, origin).href),
-          ),
-        ),
-      );
-    }
+    if (update.meta.changes > 0) await bumpContentVersion(c.env.DB);
   }
   const steam = details
     ? { ...details, tier: visibleTier }
