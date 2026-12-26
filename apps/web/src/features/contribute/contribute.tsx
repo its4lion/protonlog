@@ -614,20 +614,24 @@ function Questionnaire({
     device?.platform ??
     (originalReport && Object.hasOwn(platforms, originalReport.platform) ? originalReport.platform : "desktop");
   const keepHardware = Boolean(originalReport && !device);
-  const deviceOptions: [string, string][] = [
-    ...(originalReport
-      ? ([
-          [
-            "",
-            `Keep existing hardware · ${platforms[originalReport.platform as keyof typeof platforms] ?? originalReport.platform}`,
-          ],
-        ] as [string, string][])
-      : []),
-    ...devices.map((item): [string, string] => [
-      item.id,
-      `${item.name} · ${platforms[item.platform as keyof typeof platforms]}`,
-    ]),
-  ];
+  const existingPlatform: keyof typeof platforms =
+    originalReport && Object.hasOwn(platforms, originalReport.platform)
+      ? (originalReport.platform as keyof typeof platforms)
+      : "desktop";
+  const deviceGroups = (["desktop", "deck", "handheld", "unknown"] as const)
+    .map((key) => ({
+      platform: key,
+      label: platforms[key],
+      options: [
+        ...(originalReport && key === existingPlatform
+          ? ([["", "Keep existing hardware"]] as [string, string][])
+          : []),
+        ...devices
+          .filter((item) => item.platform === key)
+          .map((item): [string, string] => [item.id, item.name]),
+      ],
+    }))
+    .filter((group) => group.options.length > 0);
   const visibleStartup = startup.filter((_, index) =>
     startup.slice(0, index).every((key) => draft.checks[key] === "ok"),
   );
@@ -1076,45 +1080,49 @@ function Questionnaire({
         onValueChange={(value) => {
           if (value - 1 < actualStep && !(failed && value > 3 && value < 6)) patch({ step: value - 1 });
         }}
+        orientation="vertical"
         indicators={{ completed: <CheckIcon className="size-3.5" /> }}
+        className="grid min-w-0 @2xl:grid-cols-[minmax(0,1fr)_10.5rem] @2xl:items-start @2xl:gap-7"
       >
-        <StepperNav className="overflow-x-auto" aria-label="Report progress">
+        <StepperNav
+          className="order-first flex w-full !flex-row gap-1 overflow-x-auto border-b border-border pb-4 @2xl:sticky @2xl:top-4 @2xl:order-last @2xl:col-start-2 @2xl:row-start-1 @2xl:w-auto @2xl:!flex-col @2xl:gap-0 @2xl:overflow-visible @2xl:border-b-0 @2xl:border-l @2xl:border-border @2xl:pb-0 @2xl:pl-5"
+          aria-label="Report progress"
+        >
+          <p className="hidden text-[0.625rem] font-semibold tracking-[0.09em] text-muted-foreground uppercase @2xl:mb-3 @2xl:block">
+            Steps
+          </p>
           {steps.map((label, index) => (
             <StepperItem
               key={label}
               step={index + 1}
               disabled={index > actualStep || (failed && index > 2 && index < 5)}
+              className="!flex-row @2xl:!flex-none @2xl:!flex-col @2xl:!items-start @2xl:!justify-start"
             >
-              <StepperTrigger type="button" className="whitespace-nowrap">
+              <StepperTrigger
+                type="button"
+                className="whitespace-nowrap @2xl:w-full @2xl:justify-start @2xl:rounded-md @2xl:px-1 @2xl:py-1 @2xl:hover:bg-card"
+              >
                 <StepperIndicator>{index + 1}</StepperIndicator>
                 <StepperTitle className="hidden sm:block">{label}</StepperTitle>
               </StepperTrigger>
-              {index < steps.length - 1 && <StepperSeparator />}
+              {index < steps.length - 1 && (
+                <StepperSeparator className="!h-0.5 !w-auto !flex-1 @2xl:!my-1 @2xl:!ml-[15px] @2xl:!h-2 @2xl:!w-0.5 @2xl:!flex-none" />
+              )}
             </StepperItem>
           ))}
         </StepperNav>
-        <StepperPanel>
+        <StepperPanel className="order-last min-w-0 @2xl:order-first @2xl:col-start-1 @2xl:row-start-1">
           <StepperContent value={actualStep + 1}>
-            <section className="mt-8 grid gap-6" aria-labelledby="report-step-title">
+            <section className="mt-8 grid gap-6 @2xl:mt-0" aria-labelledby="report-step-title">
               <h2 id="report-step-title" className="text-lg font-semibold">
                 {steps[actualStep]}
               </h2>
               {actualStep === 0 && (
                 <div className="grid gap-4">
-                  <Choices
-                    label="Which device did you use?"
-                    value={draft.deviceId}
-                    onChange={(value) => patch({ deviceId: value })}
-                    options={deviceOptions}
-                  />
-                  {!devices.length && (
-                    <p className="text-sm text-muted-foreground">
-                      {editing
-                        ? "No saved devices yet. Keep the existing hardware or add a device."
-                        : "No saved devices yet."}
-                    </p>
-                  )}
-                  <div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 id={`${fieldId}-device-title`} className="text-sm font-semibold">
+                      Which device did you use?
+                    </h3>
                     <AddDeviceDialog
                       onAdded={async () => {
                         const updated = await api<Profile>("/api/profile");
@@ -1129,6 +1137,38 @@ function Questionnaire({
                       }}
                     />
                   </div>
+                  <ShadcnQuestionnaire defaultItem="answer" onSubmit={(event) => event.preventDefault()}>
+                    <QuestionnaireItem name="answer" aria-labelledby={`${fieldId}-device-title`}>
+                      <div className="grid gap-4">
+                        {deviceGroups.map((group) => (
+                          <div key={group.platform} className="grid gap-1.5">
+                            <p className="text-[0.625rem] font-semibold tracking-[0.09em] text-muted-foreground uppercase">
+                              {group.label}
+                            </p>
+                            <QuestionnaireChoices>
+                              {group.options.map(([value, label]) => (
+                                <QuestionnaireChoice
+                                  key={value || `existing-${group.platform}`}
+                                  value={value}
+                                  checked={draft.deviceId === value}
+                                  onChange={() => patch({ deviceId: value })}
+                                >
+                                  {label}
+                                </QuestionnaireChoice>
+                              ))}
+                            </QuestionnaireChoices>
+                          </div>
+                        ))}
+                      </div>
+                    </QuestionnaireItem>
+                  </ShadcnQuestionnaire>
+                  {!devices.length && (
+                    <p className="text-sm text-muted-foreground">
+                      {editing
+                        ? "No saved devices yet. Keep the existing hardware or add a device."
+                        : "No saved devices yet."}
+                    </p>
+                  )}
                 </div>
               )}
               {actualStep === 1 && (
