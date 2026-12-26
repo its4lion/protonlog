@@ -30,7 +30,7 @@ import {
   StepperTitle,
   StepperTrigger,
 } from "@protonlog/ui/components/reui/stepper";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, Plus } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { fieldLabelClassName, filledActionLinkClassName, recordListClassName } from "../../components/app-styles";
 import { PageShell } from "../../components/page-shell";
@@ -95,7 +95,10 @@ export function AddDeviceDialog({ onAdded }: { onAdded: () => Promise<void> | vo
         }
       }}
     >
-      <DialogTrigger render={<Button type="button" variant="outline" />}>Add a device</DialogTrigger>
+      <DialogTrigger render={<Button type="button" variant="outline" />}>
+        <Plus data-icon="inline-start" aria-hidden="true" />
+        Add a device
+      </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add a device</DialogTitle>
